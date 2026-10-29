@@ -164,7 +164,7 @@ def main():
         out, alphas, info = rasterization(
             params['means'], F.normalize(params['quats'], dim=-1), torch.exp(params['scales']),
             torch.sigmoid(params['opacities']), colors, viewmats_t[v:v + 1], K_t[None], W, H,
-            sh_degree=sh_degree, render_mode='RGB+ED', far_plane=1000.0)
+            sh_degree=sh_degree, render_mode='RGB+ED', far_plane=1000.0, packed=False)
         rgb, dep = out[0, ..., :3], out[0, ..., 3]
         strategy.step_pre_backward(params, opt, state, step, info)
 

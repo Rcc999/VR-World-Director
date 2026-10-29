@@ -35,17 +35,36 @@ def read_gaussian_ply(path):
         return np.frombuffer(f.read(np.dtype(fields).itemsize * n), dtype=fields, count=n)
 
 
+def read_images_bin(path):
+    """(qw, qx, qy, qz, tx, ty, tz) per image from a binary COLMAP images.bin."""
+    import struct
+    poses = []
+    with open(path, 'rb') as f:
+        for _ in range(struct.unpack('<Q', f.read(8))[0]):
+            vals = struct.unpack('<i7di', f.read(64))
+            while f.read(1) != b'\0':  # image name
+                pass
+            n2d = struct.unpack('<Q', f.read(8))[0]
+            f.seek(24 * n2d, 1)        # 2D points: x, y (double), point3D id (int64)
+            poses.append(vals[1:8])
+    return poses
+
+
 def read_colmap_cameras(model_dir):
-    """Camera centers and world-space up/forward axes from a COLMAP model."""
-    with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(['colmap', 'model_converter', '--input_path', model_dir,
-                        '--output_path', tmp, '--output_type', 'TXT'],
-                       check=True, capture_output=True)
-        lines = [l for l in open(os.path.join(tmp, 'images.txt'))
-                 if l.strip() and not l.startswith('#')]
+    """Camera centers and world-space up/forward axes from a COLMAP model.
+    Reads images.bin directly; falls back to `colmap model_converter` otherwise."""
+    if os.path.exists(os.path.join(model_dir, 'images.bin')):
+        poses = read_images_bin(os.path.join(model_dir, 'images.bin'))
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(['colmap', 'model_converter', '--input_path', model_dir,
+                            '--output_path', tmp, '--output_type', 'TXT'],
+                           check=True, capture_output=True)
+            lines = [l for l in open(os.path.join(tmp, 'images.txt'))
+                     if l.strip() and not l.startswith('#')]
+        poses = [tuple(map(float, line.split()[1:8])) for line in lines[::2]]  # every other line: 2D points
     centers, rights, ups, fwds = [], [], [], []
-    for line in lines[::2]:  # every other line is the 2D point list
-        qw, qx, qy, qz, tx, ty, tz = map(float, line.split()[1:8])
+    for qw, qx, qy, qz, tx, ty, tz in poses:
         R = quat_to_rot(np.array([qw, qx, qy, qz]))  # world -> camera
         centers.append(-R.T @ np.array([tx, ty, tz]))
         rights.append(R[0])  # camera +x in world

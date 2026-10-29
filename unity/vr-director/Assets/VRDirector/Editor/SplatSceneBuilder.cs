@@ -63,7 +63,7 @@ namespace VRDirector.Editor
                 string json = Path.ChangeExtension(ply, ".transform.json");
                 if (File.Exists(json)) File.Copy(json, $"{PuffinAssets}/{name}.transform.json", true);
                 AssetDatabase.Refresh();
-                var asset = GaussianSplatting.Editor.GaussianSplatAssetCreator.CreateLowQuality(Path.GetFullPath(ply), PuffinAssets);
+                var asset = GaussianSplatting.Editor.GaussianSplatAssetCreator.CreateMediumQuality(Path.GetFullPath(ply), PuffinAssets);
                 if (asset == null) { Debug.LogError($"[VR Director] No asset made from {ply}"); continue; }
                 Build(asset);
             }
@@ -103,6 +103,15 @@ namespace VRDirector.Editor
             gs.m_ShaderComposite = Load<Shader>("Shaders/GaussianComposite.shader");
             gs.m_ShaderDebugPoints = Load<Shader>("Shaders/GaussianDebugRenderPoints.shader");
             gs.m_ShaderDebugBoxes = Load<Shader>("Shaders/GaussianDebugRenderBoxes.shader");
+            if (AssetDatabase.GetAssetPath(asset).Contains("/Puffin/"))
+            {
+                // Trained Puffin splats are made of many faint Gaussians over a ~150 m scene:
+                // the room's speed settings (half resolution, contribution culling, coarse
+                // 2-pass sort) drop and blur them.
+                gs.m_RenderScale = 1f;
+                gs.m_ContributionCullThreshold = 0f;
+                gs.m_SortPasses = 4;
+            }
             gs.m_CSSplatUtilities = Load<ComputeShader>("Shaders/SplatUtilities.compute");
             CameraToolsBuilder.MarkAsScene(go);
 

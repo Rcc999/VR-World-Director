@@ -70,6 +70,8 @@ camera at (0, 1.5, 0) looking down +z), so no conversion is needed.
 splat asset (Low quality, like the room) in `Assets/GaussianAssets/Puffin/` and replaces the point
 version of `Scenes/Puffin/Puffin-<Name>.unity` (same scene name, so its cameras and shots stay).
 *Build Puffin World Scenes* puts the points back.
+Puffin splats import at **Medium** quality and render at full resolution, without contribution
+culling and with an exact sort (the room's speed settings drop and blur their many faint Gaussians).
 
 **Puffin worlds as textured meshes (sharpest):** `server/puffin_fusion/depth_mesh.py --out
 Assets/Meshes/Puffin/<Name>Mesh` (see `server/README.md`), then *VR Director → Build Puffin Mesh

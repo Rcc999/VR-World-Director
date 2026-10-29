@@ -144,3 +144,23 @@ apptainer exec --bind $SCRATCH --env UV_CACHE_DIR=$SCRATCH/.uvcache $SCRATCH/vrw
 # per world (from server/, after its scene job)
 sbatch -J 3dgs-plaza puffin_fusion/train_3dgs.sbatch outputs/scenes/plaza3d --out outputs/splats/Plaza3D.ply
 ```
+
+**Result of the depth-guided 3DGS:** good near the start spot (≈0.5 m sideways, looking forward:
+`puffin_fusion/render_check.py` renders novel views to check), streaks further away, because Puffin
+only generated views from there. Fine for shots around one spot; walking around needs runs in more
+directions.
+
+## Textured meshes from a real capture (COLMAP + Brush)
+
+The video frames become textured meshes (like the Puffin meshes, but real photos), with depth
+rendered from the trained splat at every COLMAP camera, placed exactly like the splat world:
+
+```bash
+# Euler (gsplat): depth at every camera -> depths.npz
+sbatch -J depths puffin_fusion/gpu_module.sbatch splat_gaussians.render_depths \
+    outputs/<run>/splat_15000.ply outputs/<run>/sparse/0 --out outputs/<run>/depths.npz
+# Mac: meshes (+ dome) -> Unity, then VR Director > Build Puffin Mesh Worlds
+.venv/bin/python -m splat_gaussians.colmap_mesh outputs/<run> --out ../unity/vr-director/Assets/Meshes/Puffin/<Name>Mesh
+```
+`common/splats.py` reads COLMAP's `images.bin` directly, so the `colmap` program is no longer
+needed for `splat_for_unity.py`.
