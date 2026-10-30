@@ -87,6 +87,26 @@ namespace VRDirector.Editor
             return path;
         }
 
+        /// <summary>
+        /// Adds a world state to a scene built elsewhere (a Puffin mesh / Poisson world of the
+        /// same run): the World State component baked from {folder}/world_state/world_state.json
+        /// and the World button, with that scene's geometry as the "generated" world. No real
+        /// cloud: those scenes show only what Puffin generated.
+        /// </summary>
+        internal static WorldState AddToScene(UnityEngine.SceneManagement.Scene scene, string folder, GameObject generated)
+        {
+            string jsonPath = $"{folder}/world_state/world_state.json";
+            if (!File.Exists(jsonPath)) { Debug.LogError($"[VR Director] No {jsonPath}"); return null; }
+            var go = new GameObject("World State");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, scene);
+            var world = go.AddComponent<WorldState>();
+            world.generatedCloud = generated;
+            world.origin = Object.FindFirstObjectByType<XROrigin>();
+            Bake(world, JObject.Parse(File.ReadAllText(jsonPath)), folder);
+            CameraToolsBuilder.AddWorldMenu(scene, world.origin, world);
+            return world;
+        }
+
         static bool EditorSceneManagerSave() => UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo();
 
         static string SelectedSceneFolder()

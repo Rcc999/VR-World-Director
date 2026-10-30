@@ -48,3 +48,9 @@ unity/vr-director/Assets/Scenes/Puffin/*
 # Mesh worlds are in git (LFS) except the 4x-texture duplicate
 unity/vr-director/Assets/Meshes/Puffin/PlazaMeshHD/
 unity/vr-director/Assets/Meshes/Puffin/PlazaMeshHD.meta
+# Poisson test worlds (large, regenerable with puffin_fusion/points_to_mesh.py + texture_poisson.py)
+unity/vr-director/Assets/Meshes/Puffin/*Poisson*/
+unity/vr-director/Assets/Meshes/Puffin/*Poisson*.meta
+# Poisson test worlds (large, regenerable with puffin_fusion/points_to_mesh.py + texture_poisson.py)
+unity/vr-director/Assets/Meshes/Puffin/*Poisson*/
+unity/vr-director/Assets/Meshes/Puffin/*Poisson*.meta

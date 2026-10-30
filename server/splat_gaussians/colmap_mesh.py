@@ -18,6 +18,23 @@ from common.splats import capture_frame, read_gaussian_ply
 from puffin_fusion.depth_mesh import dome_mesh, panorama, view_mesh, write_obj
 
 
+def clip_to_floor(depth, K, c2w, to_unity):
+    """Stop depth at the floor (Unity y = 0). A shiny floor makes Brush model its
+    reflections as a mirrored room below it; the depth of those pixels goes through the
+    floor. Along a pixel's ray Unity y is linear in depth, so the floor depth is
+    d * c_y / (c_y - p_y)."""
+    H, W = depth.shape
+    gy, gx = np.mgrid[0:H, 0:W]
+    cam = np.stack([(gx + 0.5 - K[0, 2]) / K[0, 0],
+                    (gy + 0.5 - K[1, 2]) / K[1, 1], np.ones_like(depth)], -1) * depth[..., None]
+    p = to_unity(cam.reshape(-1, 3) @ c2w[:3, :3].T + c2w[:3, 3]).reshape(H, W, 3)
+    c_y = to_unity(c2w[:3, 3][None])[0, 1]
+    below = (depth > 0) & (p[..., 1] < 0) & (c_y > 0)
+    out = depth.copy()
+    out[below] = depth[below] * c_y / (c_y - p[..., 1][below])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('run', help='COLMAP + Brush folder: splat_15000.ply, sparse/0, images/, depths.npz')
@@ -52,7 +69,7 @@ def main():
         pano_views.append((img, K, c2w))
         if i % args.every:
             continue
-        verts, uv, tris = view_mesh(depths[i], K, c2w, to_unity, (lo, hi), args.stride,
+        verts, uv, tris = view_mesh(clip_to_floor(depths[i], K, c2w, to_unity), K, c2w, to_unity, (lo, hi), args.stride,
                                     args.edge_tol, args.sky_m, scale)
         stem = f'frame_{i:03d}'
         Image.fromarray(img).save(out / f'{stem}.png')

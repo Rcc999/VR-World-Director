@@ -80,6 +80,12 @@ image (Puffin's pixels already hold the lighting) and drawn from both sides. Ind
 `Scenes/Puffin/Puffin-<Name>Mesh.unity` directly. The headset, preview
 and shot cameras draw up to 1000 m, so the 150 m sky and the dome are not cut off.
 
+**Puffin worlds as Poisson surfaces:** a `.vcmesh` (`server/puffin_fusion/points_to_mesh.py`, one
+surface from the point cloud, vertex colors) and optionally the Puffin views baked onto it
+(`texture_poisson.py`) go in `Assets/Meshes/Puffin/<Name>/`; *Build Puffin Mesh Worlds* adds them
+(`Editor/VcMeshImporter.cs`, `Shaders/VertexColorUnlit.shader`). All methods and results:
+`server/puffin_fusion/README.md`.
+
 Both menus set the build to **all worlds**: the 3DGS room first (opens at start), then the Puffin
 scenes. Switch between them in the headset with *Worlds*. If a world stutters, select its `.ply`
 and set *Max Points* (e.g. 500000) on the importer. The *Wide* worlds use all 9M points (≈1 GB of
@@ -100,7 +106,7 @@ mesh, fine in the editor); set *Max Points* (e.g. 2000000) on them before a head
 | Generate | Menu → *Generate*: renders a new shot along the path (1280×720, 30 fps PNGs + `shot.json`). Meanwhile you wait in an empty black space with only the progress screen, and nothing can be touched. Then you are back at the start position with your cameras; watch it from *Shots* |
 | Shots | Menu → panel with this scene's shots, one at a time (*< Prev / Next >*):<br>• *Watch*: the video (its saved frames) on a screen<br>• *Ride*: your head follows the shot's path (position and turns; up/down stays yours), seeing only the room; you end at the start<br>• *Edit*: back to the start with that shot's cameras; *Generate* then makes a **new** shot, the old one is kept<br>• *Rename*: touch keyboard · *Delete*: press twice<br>While a shot plays, the menu button reads *Stop video* / *Stop ride* |
 | Help | Menu → panel listing all gestures and buttons; it also opens when the app starts |
-| Worlds | Menu → scene picker (up to 8): Room 3DGS and the Puffin worlds (Indoor, Plaza, Ruin, and their *Wide* versions). Each world keeps its own cameras and shots |
+| Worlds | Menu → scene picker: every world in the build, 12 per page (*< Prev / Next >*). Each world keeps its own cameras and shots. Tick only headset-light worlds in the build (see `server/puffin_fusion/README.md`) |
 
 Shots are numbered like takes: **shot1, shot2…** per scene (a deleted number is never reused); the
 default name is `shot<N>`. On the headset: `Shots/<scene>/<date>/` with `frame_*.png` + `shot.json`

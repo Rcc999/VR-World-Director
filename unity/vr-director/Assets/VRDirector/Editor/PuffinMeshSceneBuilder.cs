@@ -31,14 +31,16 @@ namespace VRDirector.Editor
                 return;
             }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/VRDirector/Shaders/TexturedUnlit.shader"); // follows the World state color modes
             Directory.CreateDirectory(PuffinScenes);
 
             foreach (string folder in folders.Select(f => f.Replace('\\', '/')))
             {
                 string name = Path.GetFileName(folder);
                 var objs = Directory.GetFiles(folder, "*.obj").OrderBy(p => p).ToArray();
-                if (objs.Length == 0) continue;
+                var extras = Directory.GetFiles(folder, "*.ply").Concat(Directory.GetFiles(folder, "*.vcmesh"))
+                    .OrderBy(p => p).Select(p => p.Replace('\\', '/')).ToArray();
+                if (objs.Length == 0 && extras.Length == 0) continue;
 
                 var scene = PointCloudSceneBuilder.OpenViewerTemplate();
                 var world = new GameObject(name);
@@ -54,7 +56,6 @@ namespace VRDirector.Editor
                     if (mat == null) { mat = new Material(shader); AssetDatabase.CreateAsset(mat, matPath); }
                     mat.shader = shader;
                     mat.SetTexture("_BaseMap", tex);
-                    mat.SetFloat("_Cull", 0f); // both sides: the importer flips winding
                     EditorUtility.SetDirty(mat);
 
                     var view = (GameObject)PrefabUtility.InstantiatePrefab(model, scene);
@@ -66,10 +67,25 @@ namespace VRDirector.Editor
                         r.receiveShadows = false;
                     }
                 }
+                // Other geometry in the folder: point clouds (gaps.ply from puffin_fusion/mesh_gaps.py,
+                // the dense Puffin points the meshes do not cover) and Poisson surfaces (.vcmesh
+                // from puffin_fusion/points_to_mesh.py). Both import as ready GameObjects.
+                foreach (string plyPath in extras)
+                {
+                    var cloud = AssetDatabase.LoadAssetAtPath<GameObject>(plyPath);
+                    if (cloud == null) continue;
+                    var points = (GameObject)PrefabUtility.InstantiatePrefab(cloud, scene);
+                    points.transform.SetParent(world.transform, false);
+                }
                 CameraToolsBuilder.MarkAsScene(world);
+                // world_state.txt names the Assets/WorldStates/<name> export of the same Puffin
+                // run: the scene then gets the World button (Puffin's per-view state, physics check).
+                string wsFile = $"{folder}/world_state.txt";
+                if (File.Exists(wsFile))
+                    WorldStateSceneBuilder.AddToScene(scene, "Assets/WorldStates/" + File.ReadAllText(wsFile).Trim(), world);
                 string path = $"{PuffinScenes}/Puffin-{name}.unity";
                 EditorSceneManager.SaveScene(scene, path);
-                Debug.Log($"[VR Director] {path} built from {objs.Length} views in {folder}.");
+                Debug.Log($"[VR Director] {path} built from {objs.Length} views + {extras.Length} other in {folder}.");
             }
             AssetDatabase.SaveAssets();
             PointCloudSceneBuilder.EnableWorldScenes();

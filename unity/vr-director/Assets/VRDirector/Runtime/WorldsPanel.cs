@@ -10,8 +10,9 @@ namespace VRDirector
 {
     /// <summary>
     /// Scene picker: one button per world in the build (the 3DGS room, the Puffin
-    /// scenes...). Pressing one loads that Unity scene; each scene keeps its own
-    /// cameras (camera_path) and shots. The current world's button is greyed out and shown as "&gt; Name &lt;".
+    /// scenes...), 12 per page in two columns, with Prev / Next when there are more.
+    /// Pressing one loads that Unity scene; each scene keeps its own cameras (camera_path)
+    /// and shots. The current world's button is greyed out and shown as "&gt; Name &lt;".
     /// </summary>
     public class WorldsPanel : MonoBehaviour
     {
@@ -24,13 +25,17 @@ namespace VRDirector
         public PressableButton close;
 
         public const float Width = 0.30f, Step = 0.036f, Top = 0.05f;
-        const int MaxPerColumn = 6;     // more worlds than this: two columns
+        const int Rows = 6;              // world buttons per column; two columns per page
         const float ColumnStep = 0.144f; // 128 mm buttons + 16 mm gap
+        const float Scale = 1.4f;        // shown larger than built: easier to read and hit
 
         public bool IsOpen => gameObject.activeSelf;
 
         TextMeshPro title;
         bool loading;
+        List<string> worlds;
+        PressableButton prev, next;
+        int page, pages;
 
         void Awake()
         {
@@ -47,38 +52,64 @@ namespace VRDirector
             title.font = font;
             title.fontSize = 0.35f;
             title.alignment = TextAlignmentOptions.Center;
-            title.rectTransform.sizeDelta = new Vector2(Width - 0.02f, 0.04f);
+            title.rectTransform.sizeDelta = new Vector2(Width + ColumnStep - 0.02f, 0.04f);
 
-            var worlds = Worlds();
+            worlds = Worlds();
+            int perPage = Mathf.Min(worldButtons.Length, 2 * Rows);
+            pages = Mathf.Max(1, Mathf.CeilToInt(worlds.Count / (float)perPage));
+            for (int i = 0; i < worldButtons.Length; i++)
+                worldButtons[i].transform.localPosition = new Vector3((i / Rows - 0.5f) * ColumnStep,
+                    Top - (i % Rows) * Step, worldButtons[i].transform.localPosition.z);
+
+            // Page buttons: copies of Close (made before Close gets its listener).
+            float pageRow = Top - Rows * Step, closeRow = pageRow - (pages > 1 ? Step : 0);
+            if (close != null && pages > 1)
+            {
+                prev = Instantiate(close, transform);
+                next = Instantiate(close, transform);
+                prev.name = "Prev"; next.name = "Next";
+                PathMenu.SetLabel(prev, "< Prev");
+                PathMenu.SetLabel(next, "Next >");
+                prev.transform.localPosition = new Vector3(-0.5f * ColumnStep, pageRow, -0.012f);
+                next.transform.localPosition = new Vector3(0.5f * ColumnStep, pageRow, -0.012f);
+                prev.OnClicked.AddListener(() => ShowPage(page - 1));
+                next.OnClicked.AddListener(() => ShowPage(page + 1));
+            }
+            if (close != null)
+            {
+                close.transform.localPosition = new Vector3(0, closeRow, -0.012f);
+                close.OnClicked.AddListener(Close);
+            }
+            float height = Top + 0.05f - closeRow + Step * 0.5f + 0.02f;
+            bg.transform.localScale = new Vector3(Width + ColumnStep, height, 1);
+            bg.transform.localPosition = new Vector3(0, Top + 0.05f - height / 2, 0);
+
+            // Open on the page that holds the current world.
+            int here = worlds.IndexOf(SceneManager.GetActiveScene().path);
+            ShowPage(here < 0 ? 0 : here / perPage);
+            gameObject.SetActive(false);
+        }
+
+        void ShowPage(int p)
+        {
+            int perPage = Mathf.Min(worldButtons.Length, 2 * Rows);
+            page = (p % pages + pages) % pages;
             string current = SceneManager.GetActiveScene().path;
-            int count = Mathf.Min(worlds.Count, worldButtons.Length);
-            int columns = count > MaxPerColumn ? 2 : 1, perColumn = Mathf.CeilToInt(count / (float)columns);
             for (int i = 0; i < worldButtons.Length; i++)
             {
                 var b = worldButtons[i];
-                bool used = i < worlds.Count;
+                int w = page * perPage + i;
+                bool used = i < perPage && w < worlds.Count;
                 b.gameObject.SetActive(used);
+                b.OnClicked.RemoveAllListeners();
                 if (!used) continue;
-                int col = i / perColumn, row = i % perColumn;
-                b.transform.localPosition = new Vector3(columns == 2 ? (col - 0.5f) * ColumnStep : 0,
-                                                        Top - row * Step, b.transform.localPosition.z);
-                string path = worlds[i];
+                string path = worlds[w];
                 bool here = path == current;
                 PathMenu.SetLabel(b, here ? $"> {DisplayName(path)} <" : DisplayName(path));
-                b.enabled = !here;
+                b.enabled = !here && !loading;
                 b.OnClicked.AddListener(() => Load(path));
             }
-            int rows = perColumn + 1; // + Close
-            if (close != null)
-            {
-                close.transform.localPosition = new Vector3(0, Top - Step * (rows - 1), -0.012f);
-                close.OnClicked.AddListener(Close);
-            }
-            float height = Step * rows + 0.04f;
-            bg.transform.localScale = new Vector3(columns == 2 ? Width + ColumnStep : Width, height, 1);
-            bg.transform.localPosition = new Vector3(0, Top + 0.05f - height / 2, 0);
-            title.text = "<b>Worlds</b>";
-            gameObject.SetActive(false);
+            title.text = pages > 1 ? $"<b>Worlds</b>  {page + 1}/{pages}" : "<b>Worlds</b>";
         }
 
         /// <summary>Scenes enabled in the build, in build order.</summary>
@@ -104,8 +135,9 @@ namespace VRDirector
             var head = origin.Camera.transform;
             Vector3 fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
-            transform.SetPositionAndRotation(head.position + fwd * 0.55f - 0.15f * Vector3.up,
+            transform.SetPositionAndRotation(head.position + fwd * 0.65f - 0.15f * Vector3.up,
                                              Quaternion.LookRotation(fwd, Vector3.up));
+            transform.localScale = Vector3.one * Scale;
             gameObject.SetActive(true);
         }
 
@@ -123,6 +155,7 @@ namespace VRDirector
             if (shotRenderer != null) shotRenderer.Stop();
             title.text = $"<b>Loading {DisplayName(path)}...</b>";
             foreach (var b in worldButtons) b.enabled = false;
+            if (prev != null) { prev.enabled = false; next.enabled = false; }
             SceneManager.LoadSceneAsync(path, LoadSceneMode.Single);
         }
     }

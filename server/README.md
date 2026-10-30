@@ -80,6 +80,8 @@ Options: `--size` (bigger = smoother, blurrier; default 0.6), `--max_splats`, `-
 
 ## Puffin-World worlds (denser)
 
+**Overview of every method we tried and how it turned out: `puffin_fusion/README.md`.**
+
 Puffin-World runs on Euler (code: `server/generation/` on the `generation-server` branch). Its
 upstream fusion averages each world into a 512³ voxel grid, keeps at most 1M points per run
 and skips views, which makes the worlds look pixelated. We turn that off (`voxel_res 0`, 3M

@@ -95,6 +95,13 @@ namespace VRDirector
             BuildMarker();
         }
 
+        void Update()
+        {
+            // Editor / desktop shortcut: C cycles photo -> height -> depth (headset: World state panel).
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null && kb.cKey.wasPressedThisFrame) CycleColors();
+        }
+
         void OnDestroy()
         {
             Shader.SetGlobalFloat(ColorModeId, 0); // globals outlive the scene in the editor
