@@ -122,7 +122,7 @@ namespace VRDirector
         /// <summary>Stops watching or riding.</summary>
         public void Stop()
         {
-            if (watch != null) { StopCoroutine(watch); watch = null; }
+            if (watch != null) { StopCoroutine(watch); watch = null; Isolate(false, 0, hideMenu: false); }
             if (ride != null) { StopCoroutine(ride); EndRide(); }
             if (!rendering) screen.SetActive(false);
         }
@@ -180,13 +180,12 @@ namespace VRDirector
         int headsetMask;
 
         /// <summary>
-        /// While rendering, the person waits in an empty black space with only the
-        /// progress screen (the headset shows only the "UI" layer: extraLayers = 0) and
-        /// the menu hidden. While riding a shot, the room is visible too (extraLayers =
-        /// Scene) and the menu stays, to stop. Either way cameras are locked and hand
-        /// movement is off.
+        /// Isolates the headset view while rendering, watching, or riding:
+        /// - Rendering: pure black void with only the progress screen (extraLayers = 0, hideMenu = true).
+        /// - Watching: pure black screening-room void with the video screen and menu to stop (extraLayers = 0, hideMenu = false).
+        /// - Riding: 1:1 room + menu to stop (extraLayers = Scene, hideMenu = false).
         /// </summary>
-        void Isolate(bool on, int extraLayers)
+        void Isolate(bool on, int extraLayers, bool hideMenu = true)
         {
             var head = origin.Camera;
             if (on)
@@ -195,7 +194,7 @@ namespace VRDirector
                 if (SceneLayers.Overlay >= 0) head.cullingMask = (1 << SceneLayers.Overlay) | extraLayers;
             }
             else head.cullingMask = headsetMask;
-            if (menu != null && extraLayers == 0) menu.SetActive(!on);
+            if (menu != null && hideMenu) menu.SetActive(!on);
             tool.SetInteractive(!on);
             if (jumpTool != null) jumpTool.SetInteractive(!on);
             if (miniatureTool != null) miniatureTool.SetInteractive(!on);
@@ -212,7 +211,7 @@ namespace VRDirector
         {
             var f = data.frames;
             float rate = data.fps > 0 ? data.fps : fps;
-            Isolate(true, SceneLayers.SceneMask);
+            Isolate(true, SceneLayers.SceneMask, hideMenu: false);
 
             origin.MatchOriginUpCameraForward(Vector3.up, Heading(f[0].rotation));
             origin.MoveCameraToWorldLocation(f[0].position);
@@ -239,6 +238,7 @@ namespace VRDirector
         /// </summary>
         IEnumerator WatchFrames(ShotLibrary.Shot shot)
         {
+            Isolate(true, 0, hideMenu: false);
             var files = Directory.GetFiles(shot.dir, "frame_*.png").OrderBy(f => f).ToArray();
             screenRenderer.material.mainTexture = playTex;
             screen.SetActive(false); // reopen in front of you
@@ -264,7 +264,7 @@ namespace VRDirector
 
         void EndRide()
         {
-            Isolate(false, SceneLayers.SceneMask);
+            Isolate(false, SceneLayers.SceneMask, hideMenu: false);
             if (locomotion != null) locomotion.ResetToSpawn();
             ride = null;
         }
