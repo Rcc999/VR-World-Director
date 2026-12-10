@@ -11,12 +11,20 @@ namespace VRDirector
     public static class SceneLayers
     {
         public const string SceneName = "Scene";
+        public const string StudyOverlayName = "StudyOverlay";
 
         public static int Scene => LayerMask.NameToLayer(SceneName);
         public static int Overlay => LayerMask.NameToLayer("UI");
+        public static int StudyOverlay => LayerMask.NameToLayer(StudyOverlayName);
 
         /// <summary>Only the room; everything if the "Scene" layer is missing.</summary>
         public static int SceneMask => Scene >= 0 ? 1 << Scene : ~0;
+
+        /// <summary>Study alignment overlays (e.g. target viewfinder rectangles); 0 if layer not created.</summary>
+        public static int StudyOverlayMask => StudyOverlay >= 0 ? 1 << StudyOverlay : 0;
+
+        /// <summary>Scene plus study alignment overlays for live camera viewfinders (final shots stay SceneMask only).</summary>
+        public static int PreviewMask => SceneMask | StudyOverlayMask;
 
         public static void SetLayerRecursively(GameObject go, int layer)
         {

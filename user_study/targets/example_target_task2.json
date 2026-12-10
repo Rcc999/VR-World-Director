@@ -1,0 +1,23 @@
+{
+  "coordinates": "Unity: meters, y up, left-handed, floor at y=0",
+  "verticalFovDeg": 60.0,
+  "aspect": 1.7777777910232544,
+  "cameras": [
+    {
+      "position": { "x": 0.0, "y": 1.2, "z": 0.0 },
+      "rotation": { "x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0 }
+    },
+    {
+      "position": { "x": 1.2, "y": 1.6, "z": 1.0 },
+      "rotation": { "x": 0.06, "y": -0.35, "z": 0.02, "w": 0.934 }
+    },
+    {
+      "position": { "x": 0.4, "y": 2.1, "z": 2.2 },
+      "rotation": { "x": 0.16, "y": -0.65, "z": 0.14, "w": 0.73 }
+    },
+    {
+      "position": { "x": -0.8, "y": 1.4, "z": 1.5 },
+      "rotation": { "x": 0.05, "y": 0.45, "z": -0.03, "w": 0.89 }
+    }
+  ]
+}

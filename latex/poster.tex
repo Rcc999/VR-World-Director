@@ -540,11 +540,32 @@
   inner sep=0pt
 ] at (330mm, 296mm) {\SubHead{VR Authoring \& Viewing Modes}};
 
-% Row 1: Immersive vs. Miniature (y = 215.5mm .. 285mm, h = 69.5mm)
-% === TODO: Replace black box 1 with wide Immersive vs. Miniature screenshot ===
+% Row 1: Miniature & Immersive (y = 215.5mm .. 285mm, h = 69.5mm) — real side-by-side VR screenshots
 \draw[fill=PalBlueFill, draw=PalBlue, line width=1.2pt, rounded corners=3mm]
   (330mm, 215.5mm) rectangle (581mm, 285mm);
-\DrawBlackBox{334}{281}{164}{61.5}{Immersive vs. Miniature Mode}{Insert wide VR comparison image}
+
+% Left image: Miniature Mode (80.5mm x 45.3mm uncropped 16:9)
+\draw[fill=InkBlack, draw=PalBlue!70, line width=0.8pt, rounded corners=2mm]
+  (334mm, 231.5mm) rectangle (414.5mm, 276.8mm);
+\begin{scope}
+  \clip[rounded corners=1.8mm] (334.4mm, 231.9mm) rectangle (414.1mm, 276.4mm);
+  \node[anchor=center, inner sep=0pt] at (374.25mm, 254.15mm)
+    {\includegraphics[width=80mm, height=45mm]{assets/mode_miniature.jpg}};
+\end{scope}
+\node[anchor=north, inner sep=0pt] at (374.25mm, 229.2mm)
+  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalBlueText}Miniature Mode}};
+
+% Right image: Immersive 1:1 Mode (80.5mm x 45.3mm uncropped 16:9)
+\draw[fill=InkBlack, draw=PalBlue!70, line width=0.8pt, rounded corners=2mm]
+  (417.5mm, 231.5mm) rectangle (498mm, 276.8mm);
+\begin{scope}
+  \clip[rounded corners=1.8mm] (417.9mm, 231.9mm) rectangle (497.6mm, 276.4mm);
+  \node[anchor=center, inner sep=0pt] at (457.75mm, 254.15mm)
+    {\includegraphics[width=80mm, height=45mm]{assets/mode_immersive.jpg}};
+\end{scope}
+\node[anchor=north, inner sep=0pt] at (457.75mm, 229.2mm)
+  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalBlueText}Immersive 1:1 Mode}};
+
 \node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 250.25mm) {%
   {\fontsize{15}{18.5}\selectfont\BoldFont\color{PalBlueText}Miniature \& Immersive}\\[5pt]
   {\fontsize{13.8}{19}\selectfont\color{InkBlack}Place cameras fast in miniature, then refine orientation at 1:1 scale.}%
@@ -657,64 +678,137 @@
 % Compact legend top right
 \fill[PalOrange, rounded corners=0.5mm] (746mm, 354.5mm) rectangle (749.5mm, 357.8mm);
 \node[anchor=west, inner sep=0pt] at (751mm, 356.2mm) {{\fontsize{10}{11.5}\selectfont\MediumFont\color{PalOrangeText}Real}};
-\fill[Flash4, rounded corners=0.5mm] (770mm, 354.5mm) rectangle (773.5mm, 357.8mm);
-\node[anchor=west, inner sep=0pt] at (775mm, 356.2mm) {{\fontsize{10}{11.5}\selectfont\MediumFont\color{PalVioletText}Generated}};
+\fill[PalBlue, rounded corners=0.5mm] (770mm, 354.5mm) rectangle (773.5mm, 357.8mm);
+\node[anchor=west, inner sep=0pt] at (775mm, 356.2mm) {{\fontsize{10}{11.5}\selectfont\MediumFont\color{PalBlueText}Generated}};
 
 % Compact stacked bars (bar width = 122mm, x = 654..776)
 \node[anchor=east, inner sep=0pt] at (650mm, 347.5mm) {{\fontsize{11}{12.5}\selectfont\MediumFont Ruin}};
 \fill[PalOrange, rounded corners=0.6mm] (654mm, 345.5mm) rectangle (659.9mm, 349.5mm);
-\fill[Flash1, rounded corners=0.6mm]    (660.7mm, 345.5mm) rectangle (776mm, 349.5mm);
+\fill[PalBlue, rounded corners=0.6mm]   (660.7mm, 345.5mm) rectangle (776mm, 349.5mm);
 \node[anchor=west, inner sep=0pt] at (779mm, 347.5mm) {{\fontsize{11}{12.5}\selectfont\BoldFont\color{PalBlueText}95.2\%}};
 
 \node[anchor=east, inner sep=0pt] at (650mm, 339.5mm) {{\fontsize{11}{12.5}\selectfont\MediumFont Indoor}};
 \fill[PalOrange, rounded corners=0.6mm] (654mm, 337.5mm) rectangle (658.5mm, 341.5mm);
-\fill[Flash5, rounded corners=0.6mm]    (659.3mm, 337.5mm) rectangle (776mm, 341.5mm);
-\node[anchor=west, inner sep=0pt] at (779mm, 339.5mm) {{\fontsize{11}{12.5}\selectfont\BoldFont\color{PalVioletText}96.3\%}};
+\fill[PalBlue, rounded corners=0.6mm]   (659.3mm, 337.5mm) rectangle (776mm, 341.5mm);
+\node[anchor=west, inner sep=0pt] at (779mm, 339.5mm) {{\fontsize{11}{12.5}\selectfont\BoldFont\color{PalBlueText}96.3\%}};
 
 \node[anchor=east, inner sep=0pt] at (650mm, 331.5mm) {{\fontsize{11}{12.5}\selectfont\MediumFont Living Rm.}};
 \fill[PalOrange, rounded corners=0.6mm] (654mm, 329.5mm) rectangle (664.1mm, 333.5mm);
-\fill[Flash6, rounded corners=0.6mm]    (664.9mm, 329.5mm) rectangle (776mm, 333.5mm);
-\node[anchor=west, inner sep=0pt] at (779mm, 331.5mm) {{\fontsize{11}{12.5}\selectfont\BoldFont\color{PalPinkText}91.7\%}};
+\fill[PalBlue, rounded corners=0.6mm]   (664.9mm, 329.5mm) rectangle (776mm, 333.5mm);
+\node[anchor=west, inner sep=0pt] at (779mm, 331.5mm) {{\fontsize{11}{12.5}\selectfont\BoldFont\color{PalBlueText}91.7\%}};
 
 \node[anchor=north west, text width=190mm, align=flush left, inner sep=0pt] at (616mm, 325.5mm) {%
   {\fontsize{11.2}{14.5}\selectfont\color{MutedText}The application has a toggle which lets evaluators isolate generated geometry and inspect gravity alignment and drift live.}%
 };
 
-% --- USER STUDY RESERVED SPACE (200mm wide: 57 + 4 + 66 + 4 + 57 = 188mm inner) ---
-% === TODO: Fill in User Study tasks, 2 photos, and results ===
+% --- USER STUDY SECTION (200mm wide: 60mm Tasks + 57mm 16:9 Photos + 65mm Results) ---
+% NOTE: Results numbers below are placeholder fake data — replace after running participants.
+\definecolor{StudyGreen}{HTML}{0E9F52}
 \draw[
   fill=PureWhite,
   draw=PalOrange!70,
   line width=1pt,
-  dash pattern=on 3.5pt off 2.5pt,
   rounded corners=2.8mm
 ] (611mm, 213mm) rectangle (811mm, 300mm);
 
-\node[anchor=north west, inner sep=0pt] at (616.5mm, 295.5mm)
-  {{\fontsize{14.5}{17}\selectfont\BoldFont\color{InkBlack}User Study} \hspace{2.5mm} {\fontsize{12}{14.5}\selectfont\MediumFont\color{PalOrangeText}(Reserved Space)}};
-
-\draw[draw=BorderNeutral, line width=0.7pt, rounded corners=2mm]
-  (616.5mm, 219mm) rectangle (674.5mm, 283mm);
-\node[anchor=north west, text width=51mm, align=flush left, inner sep=0pt] at (620mm, 279mm) {%
-  {\fontsize{12.5}{15.5}\selectfont\BoldFont\color{PalBlueText}Tasks}\\[4pt]
-  {\fontsize{11.5}{15}\selectfont\color{MutedText}\itshape [Task description]}%
+\node[anchor=north west, inner sep=0pt] at (616.5mm, 296.5mm) {%
+  {\fontsize{14.2}{16.5}\selectfont\BoldFont\color{InkBlack}User Study}%
+  \hspace{2.5mm}%
+  {\fontsize{11.2}{13.5}\selectfont\MediumFont\color{PalOrangeText}VR vs.\ Desktop · Ruin \& Plaza (N=12, Placeholder Data)}%
 };
 
-\draw[draw=DashedNeutral, line width=0.75pt, dash pattern=on 2.5pt off 2pt, rounded corners=2mm]
-  (678.5mm, 253mm) rectangle (743.5mm, 283mm);
-\node[anchor=center, align=center] at (711mm, 268mm)
-  {{\fontsize{11.5}{13.5}\selectfont\MediumFont\color{MutedText}Study Photo 1}};
+% Left sub-card: Tasks & Setup (x = 616.5..676.5, w = 60mm, y = 218..285, h = 67mm)
+\draw[fill=PureWhite, draw=BorderNeutral, line width=0.75pt, rounded corners=2mm]
+  (616.5mm, 218mm) rectangle (676.5mm, 285mm);
+\node[anchor=north west, text width=54mm, align=flush left, inner sep=0pt] at (619.5mm, 282mm) {%
+  {\fontsize{11.5}{13.5}\selectfont\BoldFont\color{PalBlueText}Tasks \& Protocol}\par\vspace{2.5pt}%
+  {\fontsize{9.1}{11.6}\selectfont\color{MutedText}%
+    Within-subjects, counterbalanced across \textbf{\color{InkBlack}VR} (Galaxy XR) vs.\ \textbf{\color{InkBlack}Desktop} on \textbf{\color{InkBlack}Ruin} \& \textbf{\color{InkBlack}Plaza}.%
+  }\par\vspace{3.5pt}%
+  {\fontsize{9.2}{11.8}\selectfont\color{InkBlack}%
+    \textbf{\color{PalBlueText}T1 · Ref.\ Framing:} Match a target photo with \textbf{1 camera} (no 3D guides). Measures time \& 5-DoF error.%
+  }\par\vspace{3.5pt}%
+  {\fontsize{9.2}{11.8}\selectfont\color{InkBlack}%
+    \textbf{\color{PalOrangeText}T2 · Path Fitting:} Reproduce a 4-camera translucent \textbf{\color{PalPinkText}red} path (body + viewfinder box) until targets lock \textbf{\color{StudyGreen}green} ($<$5\,cm, $<$3$^\circ$).%
+  }%
+};
 
-\draw[draw=DashedNeutral, line width=0.75pt, dash pattern=on 2.5pt off 2pt, rounded corners=2mm]
-  (678.5mm, 219mm) rectangle (743.5mm, 249mm);
-\node[anchor=center, align=center] at (711mm, 234mm)
-  {{\fontsize{11.5}{13.5}\selectfont\MediumFont\color{MutedText}Study Photo 2}};
+% Middle column: 2 exact 16:9 study screenshots (x = 680..737, w = 57mm; each 57mm x 32mm)
+% Top photo: Task 1 (y = 253..285)
+\draw[fill=InkBlack, draw=PalBlue!70, line width=0.8pt, rounded corners=1.8mm]
+  (680mm, 253mm) rectangle (737mm, 285mm);
+\begin{scope}
+  \clip[rounded corners=1.5mm] (680.3mm, 253.3mm) rectangle (736.7mm, 284.7mm);
+  \node[anchor=center, inner sep=0pt] at (708.5mm, 269mm)
+    {\includegraphics[width=56.8mm]{assets/study_task1.png}};
+\end{scope}
+\fill[PalBlue, rounded corners=0.8mm] (681.3mm, 254.2mm) rectangle (705.5mm, 258.8mm);
+\node[anchor=center, inner sep=0pt] at (693.4mm, 256.5mm)
+  {{\fontsize{7.4}{8.5}\selectfont\BoldFont\color{PureWhite}T1 · Ref.\ Framing}};
 
-\draw[draw=BorderNeutral, line width=0.7pt, rounded corners=2mm]
-  (747.5mm, 219mm) rectangle (805.5mm, 283mm);
-\node[anchor=north west, text width=51mm, align=flush left, inner sep=0pt] at (751mm, 279mm) {%
-  {\fontsize{12.5}{15.5}\selectfont\BoldFont\color{PalVioletText}Results}\\[4pt]
-  {\fontsize{11.5}{15}\selectfont\color{MutedText}\itshape [Metrics \& findings]}%
+% Bottom photo: Task 2 (y = 218..250)
+\draw[fill=InkBlack, draw=PalOrange!80, line width=0.8pt, rounded corners=1.8mm]
+  (680mm, 218mm) rectangle (737mm, 250mm);
+\begin{scope}
+  \clip[rounded corners=1.5mm] (680.3mm, 218.3mm) rectangle (736.7mm, 249.7mm);
+  \node[anchor=center, inner sep=0pt] at (708.5mm, 234mm)
+    {\includegraphics[width=56.8mm]{assets/study_task2.png}};
+\end{scope}
+\fill[PalOrange, rounded corners=0.8mm] (681.3mm, 219.2mm) rectangle (705.5mm, 223.8mm);
+\node[anchor=center, inner sep=0pt] at (693.4mm, 221.5mm)
+  {{\fontsize{7.4}{8.5}\selectfont\BoldFont\color{PureWhite}T2 · Path Fitting}};
+
+% Right sub-card: Results with placeholder fake data (x = 740.5..805.5, w = 65mm, y = 218..285, h = 67mm)
+\draw[fill=PureWhite, draw=BorderNeutral, line width=0.75pt, rounded corners=2mm]
+  (740.5mm, 218mm) rectangle (805.5mm, 285mm);
+\node[anchor=north west, inner sep=0pt] at (743.5mm, 282mm)
+  {{\fontsize{11.5}{13.5}\selectfont\BoldFont\color{PalVioletText}Results} \hspace{1mm} {\fontsize{8.3}{10}\selectfont\MediumFont\color{MutedText}(Mock Data)}};
+
+% Compact metrics table (y = 276 .. 241)
+\node[anchor=north west, inner sep=0pt] at (743.5mm, 275.8mm)
+  {{\fontsize{8.4}{10}\selectfont\BoldFont\color{MutedText}Metric}};
+\node[anchor=north, inner sep=0pt] at (777.5mm, 275.8mm)
+  {{\fontsize{8.4}{10}\selectfont\BoldFont\color{PalBlueText}VR}};
+\node[anchor=north, inner sep=0pt] at (795.5mm, 275.8mm)
+  {{\fontsize{8.4}{10}\selectfont\BoldFont\color{MutedText}Desk.}};
+\draw[BorderNeutral, line width=0.55pt] (743.5mm, 271.8mm) -- (802.5mm, 271.8mm);
+
+% Row 1: T1 Time
+\node[anchor=west, inner sep=0pt] at (743.5mm, 268.2mm) {{\fontsize{8.6}{10}\selectfont\MediumFont T1 Time}};
+\node[anchor=center, inner sep=0pt] at (777.5mm, 268.2mm) {{\fontsize{8.6}{10}\selectfont\BoldFont\color{PalBlueText}38\,s}};
+\node[anchor=center, inner sep=0pt] at (795.5mm, 268.2mm) {{\fontsize{8.6}{10}\selectfont\color{MutedText}54\,s}};
+
+% Row 2: T1 Error
+\node[anchor=west, inner sep=0pt] at (743.5mm, 262.0mm) {{\fontsize{8.6}{10}\selectfont\MediumFont T1 Pose Err.}};
+\node[anchor=center, inner sep=0pt] at (777.5mm, 262.0mm) {{\fontsize{8.3}{10}\selectfont\BoldFont\color{PalBlueText}6.4\,cm}};
+\node[anchor=center, inner sep=0pt] at (795.5mm, 262.0mm) {{\fontsize{8.3}{10}\selectfont\color{MutedText}5.9\,cm}};
+
+% Row 3: T2 Time
+\node[anchor=west, inner sep=0pt] at (743.5mm, 255.8mm) {{\fontsize{8.6}{10}\selectfont\MediumFont T2 Path Time}};
+\node[anchor=center, inner sep=0pt] at (777.5mm, 255.8mm) {{\fontsize{8.6}{10}\selectfont\BoldFont\color{PalBlueText}71\,s}};
+\node[anchor=center, inner sep=0pt] at (795.5mm, 255.8mm) {{\fontsize{8.6}{10}\selectfont\color{MutedText}118\,s}};
+
+% Row 4: SUS Usability
+\node[anchor=west, inner sep=0pt] at (743.5mm, 249.6mm) {{\fontsize{8.6}{10}\selectfont\MediumFont SUS ($\uparrow$)}};
+\node[anchor=center, inner sep=0pt] at (777.5mm, 249.6mm) {{\fontsize{8.6}{10}\selectfont\BoldFont\color{PalBlueText}81}};
+\node[anchor=center, inner sep=0pt] at (795.5mm, 249.6mm) {{\fontsize{8.6}{10}\selectfont\color{MutedText}68}};
+
+% Row 5: NASA-TLX
+\node[anchor=west, inner sep=0pt] at (743.5mm, 243.4mm) {{\fontsize{8.6}{10}\selectfont\MediumFont TLX ($\downarrow$)}};
+\node[anchor=center, inner sep=0pt] at (777.5mm, 243.4mm) {{\fontsize{8.6}{10}\selectfont\BoldFont\color{PalBlueText}34}};
+\node[anchor=center, inner sep=0pt] at (795.5mm, 243.4mm) {{\fontsize{8.6}{10}\selectfont\color{MutedText}49}};
+
+\draw[BorderNeutral, line width=0.55pt] (743.5mm, 239.2mm) -- (802.5mm, 239.2mm);
+
+% Preference bar (75% VR vs 25% Desktop)
+\node[anchor=west, inner sep=0pt] at (743.5mm, 235.2mm)
+  {{\fontsize{8.5}{10}\selectfont\BoldFont\color{InkBlack}Preference: \color{PalBlueText}75\% VR} {\fontsize{8.1}{10}\selectfont\color{MutedText}(9/12)}};
+\fill[PalBlue, rounded corners=0.7mm]       (743.5mm, 229.6mm) rectangle (787.2mm, 232.6mm);
+\fill[BorderNeutral, rounded corners=0.7mm] (788.0mm, 229.6mm) rectangle (802.5mm, 232.6mm);
+
+% Concise takeaway cleanly inside card bottom margin
+\node[anchor=north west, text width=59mm, align=flush left, inner sep=0pt] at (743.5mm, 227.6mm) {%
+  {\fontsize{8.2}{10.4}\selectfont\color{MutedText}VR cuts 3D path time by \textbf{\color{PalBlueText}40\%} at comparable precision.}%
 };
 
 

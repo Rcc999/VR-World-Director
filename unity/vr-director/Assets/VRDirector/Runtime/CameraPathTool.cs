@@ -29,7 +29,11 @@ namespace VRDirector
         [Tooltip("Where the held camera sits relative to the right pinch point, along the pointing direction (m).")]
         public float holdDistance = 0.12f;
 
+        [Tooltip("Load saved camera_path_<scene>.json on Start. Disabled in User Study scenes.")]
+        public bool loadOnStart = true;
+
         public IReadOnlyList<PathCamera> Cameras => cameras;
+        public PathCamera HeldCamera => held;
         public bool IsHolding => held != null;
         public event Action OnCamerasChanged;
 
@@ -72,10 +76,13 @@ namespace VRDirector
             path.positionCount = 0;
         }
 
-        void Start() => Load();
+        void Start()
+        {
+            if (loadOnStart) Load();
+        }
 
-        void OnEnable() => right.Enable();
-        void OnDisable() => right.Disable();
+        void OnEnable() => right?.Enable();
+        void OnDisable() => right?.Disable();
 
         public void NewCamera()
         {
@@ -91,7 +98,7 @@ namespace VRDirector
         public void CancelHeld()
         {
             if (held == null) return;
-            Destroy(held.gameObject);
+            MiniatureCameraProxy.SafeDestroy(held.gameObject);
             held = null;
             if (locomotion != null) locomotion.blockedHands.Remove(Hand.Right);
         }
@@ -100,18 +107,28 @@ namespace VRDirector
         {
             if (held != null) { CancelHeld(); return; }
             if (cameras.Count == 0) return;
-            Destroy(cameras[^1].gameObject);
+            MiniatureCameraProxy.SafeDestroy(cameras[^1].gameObject);
             cameras.RemoveAt(cameras.Count - 1);
+            OnCamerasChanged?.Invoke();
+        }
+
+        public void RemoveCameraAt(int index)
+        {
+            if (index < 0 || index >= cameras.Count) return;
+            MiniatureCameraProxy.SafeDestroy(cameras[index].gameObject);
+            cameras.RemoveAt(index);
             OnCamerasChanged?.Invoke();
         }
 
         public void Clear()
         {
             CancelHeld();
-            foreach (var c in cameras) Destroy(c.gameObject);
+            foreach (var c in cameras) if (c != null) MiniatureCameraProxy.SafeDestroy(c.gameObject);
             cameras.Clear();
             OnCamerasChanged?.Invoke();
         }
+
+        public void RefreshPathNow() => DrawPath();
 
         /// <summary>Places a camera directly at a canonical 1:1 world pose (e.g. authored in Miniature Mode).</summary>
         public PathCamera AddCameraAt(Vector3 position, Quaternion rotation, bool grabbable = true)
@@ -194,11 +211,11 @@ namespace VRDirector
 
         void Update()
         {
-            right.Update();
+            right?.Update();
             if (held != null)
             {
                 FollowHand(snap: false);
-                if (right.PinchStarted) Place();
+                if (right != null && right.PinchStarted) Place();
             }
             DrawPath();
         }

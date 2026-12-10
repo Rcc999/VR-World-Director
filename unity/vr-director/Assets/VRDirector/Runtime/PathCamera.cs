@@ -19,6 +19,8 @@ namespace VRDirector
         public ObjectManipulator Manipulator { get; private set; }
         public bool IsGrabbed => Manipulator != null && Manipulator.isSelected;
         public RenderTexture PreviewTexture => previewRT;
+        public Camera PreviewCamera => previewCam;
+        public Transform PreviewScreen => screenGo != null ? screenGo.transform : null;
 
         Camera previewCam;
         RenderTexture previewRT;
@@ -45,7 +47,7 @@ namespace VRDirector
             bodyGo.transform.SetParent(transform, false);
             bodyGo.transform.localScale = new Vector3(0.10f, 0.065f, 0.05f);
             body = bodyGo.GetComponent<Renderer>();
-            body.material = new Material(bodyMat);
+            body.sharedMaterial = new Material(bodyMat);
 
             var lens = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             lens.name = "Lens";
@@ -71,7 +73,7 @@ namespace VRDirector
             previewCam.farClipPlane = 1000f; // Puffin worlds reach ~150 m (sky shell)
             previewCam.clearFlags = CameraClearFlags.SolidColor;
             previewCam.backgroundColor = Color.black;
-            previewCam.cullingMask = SceneLayers.SceneMask; // the room only, like the final shot
+            previewCam.cullingMask = SceneLayers.PreviewMask; // scene + study viewfinder alignment frames only
             previewCam.enabled = false;
 
             var screen = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -80,10 +82,12 @@ namespace VRDirector
             MiniatureCameraProxy.SafeDestroy(screen.GetComponent<Collider>());
             screen.transform.SetParent(transform, false);
             screen.transform.localPosition = new Vector3(0, 0, -0.026f);
-            screen.transform.localRotation = Quaternion.Euler(0, 180, 0); // faces the person holding it
+            screen.transform.localRotation = Quaternion.identity; // Quad front normal (-Z) faces the person behind the camera
             screen.transform.localScale = new Vector3(0.09f, 0.09f / Aspect, 1);
             var screenRenderer = screen.GetComponent<Renderer>();
-            screenRenderer.material = new Material(screenMat) { mainTexture = previewRT };
+            var rtMat = new Material(screenMat) { mainTexture = previewRT };
+            rtMat.SetTexture("_BaseMap", previewRT);
+            screenRenderer.sharedMaterial = rtMat;
 
             // View cone: where the shot looks.
             var cone = new GameObject("View Cone").AddComponent<LineRenderer>();
@@ -119,6 +123,16 @@ namespace VRDirector
         public void SetPreview(bool on) => previewForced = on;
 
         public void SetGrabbable(bool on) => Manipulator.enabled = on;
+
+        /// <summary>Forces an immediate preview texture render (used by Desktop PiP and batchmode capture).</summary>
+        public void RenderPreviewNow()
+        {
+            if (previewCam == null) return;
+            bool wasEnabled = previewCam.enabled;
+            previewCam.enabled = true;
+            previewCam.Render();
+            previewCam.enabled = wasEnabled;
+        }
 
         /// <summary>Hides or shows the 1:1 camera model without disabling its preview camera.</summary>
         public void SetVisualsVisible(bool visible)

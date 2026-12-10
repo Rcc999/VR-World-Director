@@ -1,0 +1,22 @@
+{
+    "coordinates": "Unity: meters, y up, left-handed, floor at y=0",
+    "sceneName": "Puffin-RuinMesh",
+    "description": "Task 1: Single-camera framing of the stone archway with foreground wall parallax",
+    "verticalFovDeg": 60.0,
+    "aspect": 1.7777777910232545,
+    "cameras": [
+        {
+            "position": {
+                "x": -1.0499999523162842,
+                "y": 1.350000023841858,
+                "z": 0.949999988079071
+            },
+            "rotation": {
+                "x": -0.07639551907777786,
+                "y": 0.13828791677951814,
+                "z": 0.010699570178985596,
+                "w": 0.987383246421814
+            }
+        }
+    ]
+}
