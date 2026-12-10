@@ -9,25 +9,27 @@ namespace VRDirector
 {
     /// <summary>
     /// The MRTK hand menu on the left palm (turn the palm toward you; poke the buttons
-    /// with the right index finger): New camera / Cancel, Undo, Clear all, Save,
-    /// Reset position | Speed (Slow / Medium / Fast), Generate, Shots (browse, watch,
-    /// ride, edit, rename, delete; "Stop" while one plays), Help, Worlds (scene picker)
-    /// and World state (world state scenes only).
+    /// with the right index finger): New camera / Cancel, Undo, Clear all, Save |
+    /// Speed (Slow / Medium / Fast), Generate, Shots (browse, watch, ride, edit, rename,
+    /// delete; "Stop" while one plays) | Jump, Fall, Worlds (scene picker), World state
+    /// (world state scenes only), Reset position, Help.
     /// </summary>
     public class PathMenu : MonoBehaviour
     {
         public CameraPathTool tool;
         public ShotRenderer shot;
         public VRLocomotion locomotion;
+        public VRJumpTool jumpTool;
         public HelpPanel help;
         public ShotsPanel shots;
         public WorldsPanel worlds;
         [Tooltip("Optional: only in scenes built with Build World State Scene.")]
         public WorldStatePanel worldState;
         public PressableButton newCamera, undo, clear, save, resetPosition, speed, generate, shotsButton, helpButton,
-                               worldsButton, worldStateButton;
+                               worldsButton, worldStateButton, jumpButton, fallButton;
 
         float savedAt = -10f;
+        float onGroundAt = -10f;
 
         void Awake()
         {
@@ -37,13 +39,19 @@ namespace VRDirector
 
             newCamera.OnClicked.AddListener(() =>
             {
+                if (jumpTool != null) jumpTool.CancelAim();
                 if (tool.IsHolding) tool.CancelHeld(); else tool.NewCamera();
             });
             undo.OnClicked.AddListener(tool.Undo);
             clear.OnClicked.AddListener(tool.Clear);
             save.OnClicked.AddListener(() => { tool.Save(); savedAt = Time.time; });
             speed.OnClicked.AddListener(shot.CycleSpeed);
-            generate.OnClicked.AddListener(() => { CloseAll(); shot.Generate(); });
+            generate.OnClicked.AddListener(() =>
+            {
+                if (jumpTool != null) jumpTool.StopMotion();
+                CloseAll();
+                shot.Generate();
+            });
             shotsButton.OnClicked.AddListener(() =>
             {
                 if (shot.IsWatching || shot.IsRiding) shot.Stop();
@@ -54,7 +62,27 @@ namespace VRDirector
                 worldsButton.OnClicked.AddListener(() => { CloseAll(except: worlds); worlds.Toggle(); });
             if (worldStateButton != null && worldState != null)
                 worldStateButton.OnClicked.AddListener(() => { CloseAll(except: worldState); worldState.Toggle(); });
-            resetPosition.OnClicked.AddListener(() => locomotion.ResetToSpawn());
+            if (jumpButton != null && jumpTool != null)
+            {
+                jumpButton.OnClicked.AddListener(() =>
+                {
+                    if (tool.IsHolding) tool.CancelHeld();
+                    jumpTool.ToggleAim();
+                });
+            }
+            if (fallButton != null && jumpTool != null)
+            {
+                fallButton.OnClicked.AddListener(() =>
+                {
+                    if (tool.IsHolding) tool.CancelHeld();
+                    if (!jumpTool.Fall() && !jumpTool.IsMoving) onGroundAt = Time.time;
+                });
+            }
+            resetPosition.OnClicked.AddListener(() =>
+            {
+                if (jumpTool != null) jumpTool.StopMotion();
+                locomotion.ResetToSpawn();
+            });
         }
 
         void Update()
@@ -69,6 +97,11 @@ namespace VRDirector
             if (worldsButton != null && worlds != null) SetLabel(worldsButton, worlds.IsOpen ? "Close worlds" : "Worlds");
             if (worldStateButton != null && worldState != null)
                 SetLabel(worldStateButton, worldState.IsOpen ? "Close state" : "World state");
+            if (jumpButton != null && jumpTool != null)
+                SetLabel(jumpButton, jumpTool.IsAiming ? "Cancel jump" : jumpTool.IsJumping ? "Jumping..." : "Jump");
+            if (fallButton != null && jumpTool != null)
+                SetLabel(fallButton, jumpTool.IsFalling ? "Falling..."
+                                     : Time.time - onGroundAt < 1.5f ? "On ground" : "Fall");
         }
 
         /// <summary>Closes every panel but <paramref name="except"/> (so a button toggles its own).</summary>

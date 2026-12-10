@@ -30,6 +30,7 @@ namespace VRDirector
         public CameraPathTool tool;
         public XROrigin origin;
         public VRLocomotion locomotion;
+        public VRJumpTool jumpTool;
         [Tooltip("Hand menu root, hidden while a shot renders.")]
         public GameObject menu;
         public Material screenMaterial;
@@ -193,6 +194,7 @@ namespace VRDirector
             else head.cullingMask = headsetMask;
             if (menu != null && extraLayers == 0) menu.SetActive(!on);
             tool.SetInteractive(!on);
+            if (jumpTool != null) jumpTool.SetInteractive(!on);
             if (locomotion != null) locomotion.enabled = !on;
         }
 

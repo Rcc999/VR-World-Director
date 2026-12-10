@@ -5,6 +5,7 @@ using MixedReality.Toolkit.UX;
 using TMPro;
 using Unity.XR.CoreUtils;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -15,7 +16,7 @@ namespace VRDirector.Editor
     /// <see cref="ShotRenderer"/>, the MRTK hand menu with its buttons (<see cref="PathMenu"/>), and the
     /// materials they use. Called by both scene builders.
     /// </summary>
-    static class CameraToolsBuilder
+    public static class CameraToolsBuilder
     {
         const string MaterialDir = "Assets/VRDirector/Materials";
         const string HandMenuPrefab = "Packages/org.mixedrealitytoolkit.uxcomponents.noncanvas/HandMenu/HandMenu.prefab";
@@ -29,6 +30,7 @@ namespace VRDirector.Editor
             var body = UnlitMaterial("CameraBody", Color.white);
             var line = UnlitMaterial("PathLine", new Color(0.3f, 0.85f, 1f));
             var screen = UnlitMaterial("CameraScreen", Color.white);
+            var jumpGizmo = TranslucentUnlitMaterial("JumpGizmo", new Color(0.35f, 0.88f, 1f, 0.48f));
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAsset);
             if (font == null) Debug.LogError($"[VR Director] Missing font {FontAsset}");
 
@@ -44,12 +46,20 @@ namespace VRDirector.Editor
             tool.screenMaterial = screen;
             tool.font = font;
 
+            var jump = toolGo.AddComponent<VRJumpTool>();
+            jump.origin = origin;
+            jump.locomotion = locomotion;
+            jump.gizmoMaterial = jumpGizmo;
+            jump.rayMaterial = jumpGizmo;
+            jump.font = font;
+
             var shot = toolGo.AddComponent<ShotRenderer>();
             shot.tool = tool;
             shot.origin = origin;
             shot.screenMaterial = screen;
             shot.font = font;
             shot.locomotion = locomotion;
+            shot.jumpTool = jump;
 
             var menuPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HandMenuPrefab);
             var buttonPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ButtonPrefab);
@@ -73,11 +83,15 @@ namespace VRDirector.Editor
                 hc.SafeZone = HandConstraint.SolverSafeZone.AtopPalm;
                 hc.SafeZoneBuffer = 0.05f;
             }
-            // Two headed columns (CAMERAS | SHOTS), then a divider and the scene / general
-            // buttons: Worlds | World state (world state scenes only, AddWorldMenu), Reset | Help.
+            // Two headed columns (CAMERAS | SHOTS), then a divider and movement / scene
+            // buttons: Jump | Fall, Worlds | World state (world state scenes only, AddWorldMenu),
+            // Reset position | Help.
             string[] labels = { "New camera", "Undo", "Clear all", "Save", "Reset position",
-                                "Speed: Medium", "Generate", "Shots", "Help", "Worlds" };
-            (int col, int row)[] slots = { (0, 0), (0, 1), (0, 2), (0, 3), (0, 5), (1, 0), (1, 1), (1, 2), (1, 5), (0, 4) };
+                                "Speed: Medium", "Generate", "Shots", "Help", "Worlds",
+                                "Jump", "Fall" };
+            (int col, int row)[] slots = { (0, 0), (0, 1), (0, 2), (0, 3), (0, 6),
+                                           (1, 0), (1, 1), (1, 2), (1, 6), (0, 5),
+                                           (0, 4), (1, 4) };
             backplate.localScale = new Vector3(MenuWidth, MenuHeight, 0.02f);
 
             var buttons = new PressableButton[labels.Length];
@@ -102,10 +116,12 @@ namespace VRDirector.Editor
             menu.shot = shot;
             shot.menu = menuGo;
             menu.locomotion = locomotion;
+            menu.jumpTool = jump;
             (menu.newCamera, menu.undo, menu.clear, menu.save, menu.resetPosition) =
                 (buttons[0], buttons[1], buttons[2], buttons[3], buttons[4]);
             (menu.speed, menu.generate, menu.shotsButton, menu.helpButton, menu.worldsButton) =
                 (buttons[5], buttons[6], buttons[7], buttons[8], buttons[9]);
+            (menu.jumpButton, menu.fallButton) = (buttons[10], buttons[11]);
             menu.help = AddHelpPanel(scene, origin, font, buttonPrefab);
             menu.shots = AddShotsPanel(scene, origin, font, buttonPrefab, tool, shot, locomotion);
             menu.worlds = AddWorldsPanel(scene, origin, font, buttonPrefab, shot);
@@ -138,10 +154,10 @@ namespace VRDirector.Editor
         }
 
         // Hand menu grid: 128x32 mm buttons with 12 mm gaps (16 mm between columns); rows 0-3
-        // under the column headers, rows 4-5 below a divider. Centered on the menu.
+        // under the column headers, rows 4-6 below a divider. Centered on the menu.
         const float MenuStep = 0.044f, MenuColumn = 0.144f, DividerGap = 0.016f;
-        const float MenuWidth = 2 * MenuColumn + 0.012f, MenuHeight = 0.308f;
-        const float MenuTop = 0.104f; // row 0
+        const float MenuWidth = 2 * MenuColumn + 0.012f, MenuHeight = 0.352f;
+        const float MenuTop = 0.126f; // row 0
         const float MenuHeaderY = MenuTop + 0.034f;
 
         internal static Vector3 MenuSlot(int col, int row) => new(
@@ -199,7 +215,7 @@ namespace VRDirector.Editor
             var collection = menu.GetComponentsInChildren<Transform>(true).First(t => t.name == "ButtonCollection");
             var b = (GameObject)PrefabUtility.InstantiatePrefab(buttonPrefab, collection);
             b.name = "World state";
-            b.transform.localPosition = MenuSlot(1, 4);
+            b.transform.localPosition = MenuSlot(1, 5);
             StyleButton(b, "World state");
             SceneLayers.SetLayerRecursively(b, menu.gameObject.layer);
             menu.worldStateButton = b.GetComponent<PressableButton>();
@@ -364,6 +380,67 @@ namespace VRDirector.Editor
             mat = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = color };
             AssetDatabase.CreateAsset(mat, path);
             return mat;
+        }
+
+        static Material TranslucentUnlitMaterial(string name, Color color)
+        {
+            Directory.CreateDirectory(MaterialDir);
+            string path = $"{MaterialDir}/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                VRJumpTool.ConfigureTranslucentUrp(mat, color);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            return mat;
+        }
+
+        static readonly string[] GeneratedToolRoots =
+        {
+            "Camera Path Tool", "Camera Menu (left palm)", "Help Panel",
+            "Shots Panel", "Rename Keyboard", "Worlds Panel", "World Panel"
+        };
+
+        /// <summary>
+        /// Rebuilds only the VR Director tools and hand menu in every existing viewer scene
+        /// under Assets/Scenes/ while preserving each scene's world geometry and WorldState.
+        /// Also usable from Unity batchmode via -executeMethod VRDirector.Editor.CameraToolsBuilder.RefreshAllViewerScenes.
+        /// </summary>
+        [MenuItem("VR Director/Refresh Tools in All Scenes")]
+        public static void RefreshAllViewerScenes()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            string current = SceneManager.GetActiveScene().path;
+            var scenes = Directory.GetFiles("Assets/Scenes", "*.unity", SearchOption.AllDirectories)
+                .Select(p => p.Replace('\\', '/'))
+                .OrderBy(p => p)
+                .ToArray();
+
+            int updated = 0;
+            foreach (string path in scenes)
+            {
+                var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+                var origin = Object.FindFirstObjectByType<XROrigin>(FindObjectsInactive.Include);
+                if (origin == null || origin.GetComponent<VRLocomotion>() == null) continue;
+
+                foreach (var root in scene.GetRootGameObjects())
+                    if (GeneratedToolRoots.Contains(root.name))
+                        Object.DestroyImmediate(root);
+
+                Add(scene, origin);
+                var world = Object.FindFirstObjectByType<WorldState>(FindObjectsInactive.Include);
+                if (world != null) AddWorldMenu(scene, origin, world);
+
+                EditorSceneManager.SaveScene(scene, path);
+                updated++;
+                Debug.Log($"[VR Director] Refreshed tools and hand menu in {path}");
+            }
+
+            AssetDatabase.SaveAssets();
+            if (!Application.isBatchMode && !string.IsNullOrEmpty(current) && File.Exists(current))
+                EditorSceneManager.OpenScene(current, OpenSceneMode.Single);
+            Debug.Log($"[VR Director] Refreshed {updated} viewer scene(s).");
         }
 
         /// <summary>TextMeshPro needs its settings + default shaders imported once per project.</summary>

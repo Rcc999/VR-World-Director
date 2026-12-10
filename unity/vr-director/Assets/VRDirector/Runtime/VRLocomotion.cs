@@ -33,6 +33,9 @@ namespace VRDirector
         /// <summary>Hands another tool is using (e.g. holding a camera); they do not move the rig.</summary>
         public readonly HashSet<Hand> blockedHands = new();
 
+        /// <summary>Ground height (world y) of the XR rig at scene start.</summary>
+        public float SpawnY => spawn.position.y;
+
         enum Mode { None, Undecided, Drag }
 
         class HandState
