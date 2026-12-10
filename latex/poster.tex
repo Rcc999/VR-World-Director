@@ -236,70 +236,66 @@
 \DrawColorPanel{22}{326}{308}{514}{PalBlue}{PalBlueFill}
 \DrawSectionHeader{1}{Introduction}{PalBlue}{PalBlueText}{30}{503.5}{270}
 
-% Two punchy ideas across full 270mm width
+% Structured bullet-point Introduction across full 270mm width (larger font + airy spacing)
 \node[
   anchor=north west,
   text width=270mm,
   align=flush left,
   inner sep=0pt
-] at (30mm, 484.5mm) {%
-  {\fontsize{16.2}{20}\selectfont\BoldFont\color{PalBlueText}1. Put the Director Inside the Set}\par\vspace{2.5pt}%
-  {\fontsize{15}{20.5}\selectfont\color{InkBlack}%
-    Placing cameras on a desktop screen is slow and detached from 3D space. Standing inside at \textbf{1:1 scale} restores natural judgment of distance, proportions, and clearances for cinema, architecture, and real estate.%
-  }\par\vspace{7pt}%
+] at (30mm, 487.5mm) {%
+  {\fontsize{15.8}{21}\selectfont\color{InkBlack}%
+    We build a VR application that generates a 3D world from images or text for immersive shot composition.%
+  }\par\vspace{7.5pt}%
 
-  {\fontsize{16.2}{20}\selectfont\BoldFont\color{PalVioletText}2. Camera Path as Interface \& Eval Lens}\par\vspace{2.5pt}%
-  {\fontsize{15}{20.5}\selectfont\color{InkBlack}%
-    Shots render in Unity today while our pipeline already supports feeding the path, 3D world, and seed input back to the model. Walking inside a single photo world exposes holes, drift, and scale errors hidden by 2D metrics.%
+  {\fontsize{16.8}{21}\selectfont\BoldFont\color{PalBlueText}1. Put the Director Inside the Set}\par\vspace{4.5pt}%
+  {\fontsize{15.2}{22}\selectfont\color{InkBlack}%
+    \hangindent=11.5pt\hangafter=1{\color{PalBlue}\textbullet}\hspace{5.5pt}\textbf{Faster, natural framing:} placing, previewing, and adjusting cameras in a desktop Unity editor is slow and detached compared to directing directly inside the 3D scene.\par\vspace{6pt}%
+    \hangindent=11.5pt\hangafter=1{\color{PalBlue}\textbullet}\hspace{5.5pt}\textbf{Better spatial perception:} improves judgment of proportions, relative positions, room dimensions, etc.\par%
+  }\par\vspace{14.5pt}%
+
+  {\fontsize{16.8}{21}\selectfont\BoldFont\color{PalVioletText}2. Camera Path as Interface \& Qualitative Evaluation}\par\vspace{4.5pt}%
+  {\fontsize{15.2}{22}\selectfont\color{InkBlack}%
+    \hangindent=11.5pt\hangafter=1{\color{PalViolet}\textbullet}\hspace{5.5pt}\textbf{From rendering to generation:} once Puffin World builds the 3D scene, shots are currently produced only by rendering viewpoints in Unity without generating new frames. Today the camera path is the interface to render the final video, while our pipeline also supports our goal: feeding the camera path, current 3D world, and seed image or text back into the world model to generate new views directly.\par\vspace{6pt}%
+    \hangindent=11.5pt\hangafter=1{\color{PalViolet}\textbullet}\hspace{5.5pt}\textbf{Testing real director paths:} evaluates whether 3D world models can follow complex trajectories, not only the simple turns and walks they were trained on.\par\vspace{6pt}%
+    \hangindent=11.5pt\hangafter=1{\color{PalViolet}\textbullet}\hspace{5.5pt}\textbf{Exposing what 2D metrics hide:} most world models are judged on short videos and image metrics, whereas 1:1 VR inspection reveals holes, drift, and wrong scale.\par%
   }%
 };
 
-% Side-by-side Visual Cards at bottom of Intro (y = 334mm .. 388mm, h = 54mm)
-% Left Card: Desktop vs. VR (x = 30mm .. 158mm, w = 128mm)
+% Single Unified Comparison Card: Unity Desktop VS Samsung Galaxy XR (y = 331mm .. 360mm, h = 29mm)
 \draw[
   fill=PureWhite,
-  draw=PalBlue!45,
-  line width=0.9pt,
+  draw=PalBlue!50,
+  line width=0.95pt,
   rounded corners=2.6mm
-] (30mm, 334mm) rectangle (158mm, 388mm);
+] (30mm, 331mm) rectangle (300mm, 360mm);
 
-\node[anchor=center, inner sep=0pt] at (58mm, 369mm)
-  {\includegraphics[height=17mm]{assets/icon_monitor_grey.pdf}};
-\node[anchor=north, text width=52mm, align=center, inner sep=0pt] at (58mm, 356.5mm) {%
-  {\fontsize{12.8}{15.5}\selectfont\BoldFont\color{MutedText}Desktop}\\[1pt]
-  {\fontsize{11.2}{13.5}\selectfont\color{MutedText}Flat 2D viewport}%
+% Left side: Unity Desktop photo + label
+\node[anchor=center, inner sep=0pt] at (58mm, 345.5mm)
+  {\includegraphics[height=23mm]{assets/unity_desktop.png}};
+\node[anchor=west, text width=56mm, align=flush left, inner sep=0pt] at (81mm, 345.5mm) {%
+  {\fontsize{13.5}{16.5}\selectfont\BoldFont\color{MutedText}Desktop Unity}\\[2pt]
+  {\fontsize{11.5}{14.5}\selectfont\color{MutedText}Flat 2D viewport}%
 };
 
-\draw[-{Stealth[length=3.4mm,width=2.3mm]}, PalOrange, line width=1.9pt]
-  (86mm, 365mm) -- (98mm, 365mm);
-
-\node[anchor=center, inner sep=0pt] at (128mm, 369mm)
-  {\includegraphics[height=17mm]{assets/icon_vr_blue.pdf}};
-\node[anchor=north, text width=56mm, align=center, inner sep=0pt] at (128mm, 356.5mm) {%
-  {\fontsize{12.8}{15.5}\selectfont\BoldFont\color{PalBlueText}1:1 VR Set}\\[1pt]
-  {\fontsize{11.2}{13.5}\selectfont\color{InkBlack}Direct framing}%
-};
-
-% Right Card: Samsung Galaxy XR (x = 164mm .. 300mm, w = 136mm)
-\draw[
-  fill=PureWhite,
-  draw=PalBlue!45,
-  line width=0.9pt,
-  rounded corners=2.6mm
-] (164mm, 334mm) rectangle (300mm, 388mm);
-\fill[Flash1, rounded corners=0.5mm] (164mm, 334mm) rectangle (167mm, 388mm);
-
-\node[anchor=center, inner sep=0pt] at (190mm, 361mm)
-  {\includegraphics[height=28mm]{assets/galaxy_xr.png}};
-
+% Optically centered VS circular emblem (equidistant between left text and right headset)
 \node[
-  anchor=west,
-  text width=84mm,
-  align=flush left,
-  inner sep=0pt
-] at (213mm, 361mm) {%
-  {\fontsize{13.8}{17}\selectfont\BoldFont\color{PalBlueText}Samsung Galaxy XR}\\[2.5pt]
-  {\fontsize{12.2}{16.2}\selectfont\color{InkBlack}Hands only, no controllers. Pinch air and pull to move.}%
+  anchor=center,
+  draw=PalOrange,
+  line width=1.6pt,
+  fill=PalOrangeFill,
+  text=PalOrangeText,
+  circle,
+  minimum size=13mm,
+  inner sep=0pt,
+  font=\fontsize{14}{14}\selectfont\BoldFont
+] at (153mm, 345.5mm) {VS};
+
+% Right side: Samsung Galaxy XR photo + label
+\node[anchor=center, inner sep=0pt] at (198mm, 345.5mm)
+  {\includegraphics[height=23mm]{assets/galaxy_xr.png}};
+\node[anchor=west, text width=75mm, align=flush left, inner sep=0pt] at (220mm, 345.5mm) {%
+  {\fontsize{13.5}{16.5}\selectfont\BoldFont\color{PalBlueText}Samsung Galaxy XR}\\[2pt]
+  {\fontsize{11.5}{14.5}\selectfont\color{InkBlack}Hands only · pinch \& pull}%
 };
 
 
@@ -368,17 +364,17 @@
   inner sep=0pt
 ] at (330mm, 483mm) {\SubHead{Two Pipeline Versions: Unity Rendering vs. World Model Generation}};
 
-% Outer schematic container (Pure White)
+% Outer schematic container (Pure White — trimmed bottom blank space)
 \draw[
   fill=PureWhite,
   draw=BorderNeutral,
   line width=0.9pt,
   rounded corners=3mm
-] (330mm, 286mm) rectangle (581mm, 473mm);
+] (330mm, 307mm) rectangle (581mm, 473mm);
 
 % Subtle center dashed vertical divider (center = 455.5mm)
 \draw[BorderNeutral, line width=0.85pt, dash pattern=on 3.5pt off 3pt]
-  (455.5mm, 293mm) -- (455.5mm, 466mm);
+  (455.5mm, 312mm) -- (455.5mm, 466mm);
 
 % ---------------- VERSION 1 (LEFT SIDE — center = 392.5mm) ----------------
 \node[anchor=north, align=center, inner sep=0pt] at (392.5mm, 466mm)
@@ -537,41 +533,41 @@
 };
 
 
-% --- SUB-BLOCK B: THREE VR MODES AS 3 WIDE HORIZONTAL ROWS (251mm x 62mm each) ---
+% --- SUB-BLOCK B: THREE VR MODES AS 3 EXTRA-WIDE HORIZONTAL ROWS (251mm x 69.5mm each) ---
 \node[
   anchor=north west,
   align=flush left,
   inner sep=0pt
-] at (330mm, 274mm) {\SubHead{VR Authoring \& Viewing Modes}};
+] at (330mm, 296mm) {\SubHead{VR Authoring \& Viewing Modes}};
 
-% Row 1: Immersive vs. Miniature (y = 201mm .. 263mm, h = 62mm)
+% Row 1: Immersive vs. Miniature (y = 215.5mm .. 285mm, h = 69.5mm)
 % === TODO: Replace black box 1 with wide Immersive vs. Miniature screenshot ===
 \draw[fill=PalBlueFill, draw=PalBlue, line width=1.2pt, rounded corners=3mm]
-  (330mm, 201mm) rectangle (581mm, 263mm);
-\DrawBlackBox{334}{259}{138}{54}{Immersive vs. Miniature Mode}{Insert wide VR comparison image}
-\node[anchor=west, text width=99mm, align=flush left, inner sep=0pt] at (478mm, 232mm) {%
-  {\fontsize{15.8}{19.5}\selectfont\BoldFont\color{PalBlueText}Miniature \& Immersive}\\[5pt]
-  {\fontsize{14.2}{19.5}\selectfont\color{InkBlack}Place cameras fast in miniature, then refine orientation at 1:1 scale.}%
+  (330mm, 215.5mm) rectangle (581mm, 285mm);
+\DrawBlackBox{334}{281}{164}{61.5}{Immersive vs. Miniature Mode}{Insert wide VR comparison image}
+\node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 250.25mm) {%
+  {\fontsize{15}{18.5}\selectfont\BoldFont\color{PalBlueText}Miniature \& Immersive}\\[5pt]
+  {\fontsize{13.8}{19}\selectfont\color{InkBlack}Place cameras fast in miniature, then refine orientation at 1:1 scale.}%
 };
 
-% Row 2: Ride the Shot vs. Screen (y = 133.5mm .. 195.5mm, h = 62mm)
+% Row 2: Ride the Shot vs. Screen (y = 140.75mm .. 210.25mm, h = 69.5mm)
 % === TODO: Replace black box 2 with wide Ride the Shot vs. Screen screenshot ===
 \draw[fill=PalPinkFill, draw=PalPink, line width=1.2pt, rounded corners=3mm]
-  (330mm, 133.5mm) rectangle (581mm, 195.5mm);
-\DrawBlackBox{334}{191.5}{138}{54}{Ride the Shot vs. Screen}{Insert wide VR comparison image}
-\node[anchor=west, text width=99mm, align=flush left, inner sep=0pt] at (478mm, 164.5mm) {%
-  {\fontsize{15.8}{19.5}\selectfont\BoldFont\color{PalPinkText}Ride vs. Static Screen}\\[5pt]
-  {\fontsize{14.2}{19.5}\selectfont\color{InkBlack}Watch takes on a virtual screen, or ride directly along your camera path.}%
+  (330mm, 140.75mm) rectangle (581mm, 210.25mm);
+\DrawBlackBox{334}{206.25}{164}{61.5}{Ride the Shot vs. Screen}{Insert wide VR comparison image}
+\node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 175.5mm) {%
+  {\fontsize{15}{18.5}\selectfont\BoldFont\color{PalPinkText}Ride vs. Static Screen}\\[5pt]
+  {\fontsize{13.8}{19}\selectfont\color{InkBlack}Watch takes on a virtual screen, or ride directly along your camera path.}%
 };
 
-% Row 3: Hands Only & Jump (y = 66mm .. 128mm, h = 62mm)
+% Row 3: Hands Only & Jump (y = 66mm .. 135.5mm, h = 69.5mm)
 % === TODO: Replace black box 3 with wide Hands Only & Jump screenshot ===
 \draw[fill=PalOrangeFill, draw=PalOrange, line width=1.2pt, rounded corners=3mm]
-  (330mm, 66mm) rectangle (581mm, 128mm);
-\DrawBlackBox{334}{124}{138}{54}{Hands Only \& Jump}{Insert wide VR interaction image}
-\node[anchor=west, text width=99mm, align=flush left, inner sep=0pt] at (478mm, 97mm) {%
-  {\fontsize{15.8}{19.5}\selectfont\BoldFont\color{PalOrangeText}Hands Only \& Jump}\\[5pt]
-  {\fontsize{14.2}{19.5}\selectfont\color{InkBlack}Pinch air to pull around and jump upward to place elevated viewpoints.}%
+  (330mm, 66mm) rectangle (581mm, 135.5mm);
+\DrawBlackBox{334}{131.5}{164}{61.5}{Hands Only \& Jump}{Insert wide VR interaction image}
+\node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 100.75mm) {%
+  {\fontsize{15}{18.5}\selectfont\BoldFont\color{PalOrangeText}Hands Only \& Jump}\\[5pt]
+  {\fontsize{13.8}{19}\selectfont\color{InkBlack}Pinch air to pull around and jump upward to place elevated viewpoints.}%
 };
 
 
