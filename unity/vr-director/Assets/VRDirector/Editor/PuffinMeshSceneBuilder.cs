@@ -67,6 +67,7 @@ namespace VRDirector.Editor
                     }
                 }
                 CameraToolsBuilder.MarkAsScene(world);
+                CameraToolsBuilder.BakeMiniatureBounds(scene);
                 string path = $"{PuffinScenes}/Puffin-{name}.unity";
                 EditorSceneManager.SaveScene(scene, path);
                 Debug.Log($"[VR Director] {path} built from {objs.Length} views in {folder}.");

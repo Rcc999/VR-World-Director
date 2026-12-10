@@ -44,6 +44,7 @@ namespace VRDirector.Editor
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(cloud, scene);
             instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             CameraToolsBuilder.MarkAsScene(instance);
+            CameraToolsBuilder.BakeMiniatureBounds(scene);
 
             SaveAsOnlyBuildScene(scene, ViewerScene);
             Selection.activeGameObject = instance;
@@ -82,6 +83,7 @@ namespace VRDirector.Editor
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(cloud, scene);
                 instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 CameraToolsBuilder.MarkAsScene(instance);
+            CameraToolsBuilder.BakeMiniatureBounds(scene);
                 string path = $"{PuffinScenes}/Puffin-{Path.GetFileNameWithoutExtension(cloudPath)}.unity";
                 EditorSceneManager.SaveScene(scene, path);
                 Debug.Log($"[VR Director] {path} built with {cloudPath}.");

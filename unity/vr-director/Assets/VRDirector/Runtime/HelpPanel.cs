@@ -17,7 +17,7 @@ namespace VRDirector
         public Material backgroundMaterial;
         public PressableButton closeButton;
 
-        public const float Width = 0.76f, Height = 0.90f;
+        public const float Width = 0.78f, Height = 0.98f;
 
         const string Text =
             "<b>VR Director - how to use</b>\n\n" +
@@ -35,7 +35,11 @@ namespace VRDirector
             "      Edit (its cameras come back, Generate makes a new shot), Rename, Delete\n" +
             "<b>Jump</b>  aim with your right hand, extend/pull arm for distance, pinch to jump\n" +
             "<b>Fall</b>  drop back down to the ground from mid-air\n" +
-            "<b>Reset position</b>  back to the start\n" +
+            "<b>Miniature</b>  tabletop diorama in black space while staying in 1:1:\n" +
+            "      pinch-drag to pan, two-hand pinch to turn & zoom, place/grab cameras\n" +
+            "      with live 1:1 preview; Exit mini returns you to your 1:1 spot\n" +
+            "<b>Roof cut</b>  slice indoor ceilings in miniature to look inside from above\n" +
+            "<b>Reset position</b>  back to the start (or re-center miniature when open)\n" +
             "<b>Worlds</b>  switch scene (3DGS room, Puffin worlds, world states); each keeps\n" +
             "      its own cameras and shots\n" +
             "<b>World state</b> (world state scenes)  generated on/off, color by height or depth,\n" +

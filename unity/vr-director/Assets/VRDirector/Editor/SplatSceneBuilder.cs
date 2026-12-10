@@ -105,6 +105,7 @@ namespace VRDirector.Editor
             gs.m_ShaderDebugBoxes = Load<Shader>("Shaders/GaussianDebugRenderBoxes.shader");
             gs.m_CSSplatUtilities = Load<ComputeShader>("Shaders/SplatUtilities.compute");
             CameraToolsBuilder.MarkAsScene(go);
+            CameraToolsBuilder.BakeMiniatureBounds(scene);
 
             Directory.CreateDirectory(Path.GetDirectoryName(scenePath));
             EditorSceneManager.SaveScene(scene, scenePath);

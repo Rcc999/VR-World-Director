@@ -94,7 +94,9 @@ mesh, fine in the editor); set *Max Points* (e.g. 2000000) on them before a head
 | Edit a camera | Pinch it, move or rotate your hand (it never rolls, so the horizon stays level) |
 | Jump | Menu → *Jump*: aim with your right hand, extend/pull your arm to set distance, pinch to jump along a video-game arc to the translucent 3D gizmo (center = feet, orientation kept) |
 | Fall | Menu → *Fall*: drop back down to ground level with a gravity fall animation |
-| Undo / Clear all / Reset position | Menu buttons |
+| Miniature | Menu → *Miniature*: opens a tabletop World-in-Miniature inside a pure-black 3D diorama space in front of you while you stay in the 1:1 scene. Pinch-drag empty space to pan in 3D, two-hand pinch to turn and spread/pinch to zoom, *New camera* or pinch any camera proxy to author with a live 1:1 preview & floating viewfinder; *Exit mini* returns you to your exact 1:1 spot |
+| Roof cut | Menu → *Roof cut* (in Miniature): toggles ceiling cutaway on/off so you can see inside indoor rooms from above (auto-enabled on indoor scenes, off on outdoor scenes) |
+| Undo / Clear all / Reset position | Menu buttons (*Reset position* re-centers the miniature while open) |
 | Save | Menu → *Save*: cameras go to `camera_path_<scene>.json` on the headset (one per world) and load back at start |
 | Speed | Menu → *Speed*: Slow / Medium / Fast = 0.25 / 0.5 / 1 m/s along the path |
 | Generate | Menu → *Generate*: renders a new shot along the path (1280×720, 30 fps PNGs + `shot.json`). Meanwhile you wait in an empty black space with only the progress screen, and nothing can be touched. Then you are back at the start position with your cameras; watch it from *Shots* |
@@ -109,12 +111,14 @@ default name is `shot<N>`. On the headset: `Shots/<scene>/<date>/` with `frame_*
 The video shows only the room: the room is on the **Scene** layer, and the shot and preview cameras render only that layer (no hands, menu, screen, camera models or path).
 
 Cameras are numbered in placement order and joined by the path line.
-Code: `Runtime/VRLocomotion.cs`, `VRJumpTool.cs`, `HandInput.cs`, `CameraPathTool.cs`, `PathCamera.cs`, `ShotRenderer.cs`, `ShotLibrary.cs`, `ShotsPanel.cs`, `PathMenu.cs`, `HelpPanel.cs`, `WorldsPanel.cs`, `WorldState.cs`, `WorldStatePanel.cs`.
+Code: `Runtime/VRLocomotion.cs`, `VRJumpTool.cs`, `MiniatureModeTool.cs`, `MiniatureCameraProxy.cs`, `HandInput.cs`, `CameraPathTool.cs`, `PathCamera.cs`, `ShotRenderer.cs`, `ShotLibrary.cs`, `ShotsPanel.cs`, `PathMenu.cs`, `HelpPanel.cs`, `WorldsPanel.cs`, `WorldState.cs`, `WorldStatePanel.cs`.
 To get a shot onto the Mac as MP4: `server/shots/pull_shot.sh` (see `server/README.md`).
 
-The splat package is embedded in `vr-director/Packages/org.nesnausk.gaussian-splatting/` with two
-patches (marked `VR Director patch`): extra cameras get correct splat sizes on the headset, and splats
-respect a camera's culling mask (so the headset can hide them while the shot camera renders them).
+The splat package is embedded in `vr-director/Packages/org.nesnausk.gaussian-splatting/` with three
+patches (marked `VR Director patch`): extra cameras get correct splat sizes on the headset, splats
+respect a camera's culling mask (so the headset can hide them while the shot camera renders them),
+and miniature overlay splats (`m_RenderOrder > 0`) render in a second stage right after the black
+diorama backdrop so they sit cleanly inside the black space while you remain in the 1:1 room.
 
 ## How the shot camera moves between the cameras (path math)
 

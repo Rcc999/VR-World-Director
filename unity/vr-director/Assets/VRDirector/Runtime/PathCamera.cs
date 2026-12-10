@@ -18,11 +18,13 @@ namespace VRDirector
 
         public ObjectManipulator Manipulator { get; private set; }
         public bool IsGrabbed => Manipulator != null && Manipulator.isSelected;
+        public RenderTexture PreviewTexture => previewRT;
 
         Camera previewCam;
         RenderTexture previewRT;
         TextMeshPro label;
         Renderer body;
+        GameObject lensGo, screenGo, coneGo;
         bool previewForced;
 
         public static PathCamera Create(Transform parent, Material bodyMat, Material lineMat, Material screenMat,
@@ -47,7 +49,8 @@ namespace VRDirector
 
             var lens = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             lens.name = "Lens";
-            Destroy(lens.GetComponent<Collider>());
+            lensGo = lens;
+            MiniatureCameraProxy.SafeDestroy(lens.GetComponent<Collider>());
             lens.transform.SetParent(transform, false);
             lens.transform.localPosition = new Vector3(0, 0, 0.04f);
             lens.transform.localRotation = Quaternion.Euler(90, 0, 0);
@@ -73,7 +76,8 @@ namespace VRDirector
 
             var screen = GameObject.CreatePrimitive(PrimitiveType.Quad);
             screen.name = "Preview Screen";
-            Destroy(screen.GetComponent<Collider>());
+            screenGo = screen;
+            MiniatureCameraProxy.SafeDestroy(screen.GetComponent<Collider>());
             screen.transform.SetParent(transform, false);
             screen.transform.localPosition = new Vector3(0, 0, -0.026f);
             screen.transform.localRotation = Quaternion.Euler(0, 180, 0); // faces the person holding it
@@ -83,6 +87,7 @@ namespace VRDirector
 
             // View cone: where the shot looks.
             var cone = new GameObject("View Cone").AddComponent<LineRenderer>();
+            coneGo = cone.gameObject;
             cone.transform.SetParent(transform, false);
             cone.useWorldSpace = false;
             cone.widthMultiplier = 0.003f;
@@ -114,6 +119,16 @@ namespace VRDirector
         public void SetPreview(bool on) => previewForced = on;
 
         public void SetGrabbable(bool on) => Manipulator.enabled = on;
+
+        /// <summary>Hides or shows the 1:1 camera model without disabling its preview camera.</summary>
+        public void SetVisualsVisible(bool visible)
+        {
+            if (body != null) body.gameObject.SetActive(visible);
+            if (lensGo != null) lensGo.SetActive(visible);
+            if (screenGo != null) screenGo.SetActive(visible);
+            if (coneGo != null) coneGo.SetActive(visible);
+            if (label != null) label.gameObject.SetActive(visible);
+        }
 
         void LateUpdate()
         {

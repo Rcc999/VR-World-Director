@@ -90,7 +90,7 @@ namespace GaussianSplatting.Runtime
         }
 
         // ReSharper disable once MemberCanBePrivate.Global - used by HDRP/URP features that are not always compiled
-        public bool GatherSplatsForCamera(Camera cam)
+        public bool GatherSplatsForCamera(Camera cam, int minRenderOrder = int.MinValue, int maxRenderOrder = int.MaxValue)
         {
             if (cam.cameraType == CameraType.Preview)
                 return false;
@@ -104,6 +104,9 @@ namespace GaussianSplatting.Runtime
                 // VR Director patch: respect the camera's culling mask like regular renderers,
                 // so a splat can be hidden from one camera (the headset) and drawn by another.
                 if ((cam.cullingMask & (1 << gs.gameObject.layer)) == 0)
+                    continue;
+                // VR Director patch: allow splitting 1:1 (<= 0) and miniature overlay (> 0) splats.
+                if (gs.m_RenderOrder < minRenderOrder || gs.m_RenderOrder > maxRenderOrder)
                     continue;
                 m_ActiveSplats.Add((kvp.Key, kvp.Value));
             }
@@ -126,6 +129,24 @@ namespace GaussianSplatting.Runtime
             });
 
             return true;
+        }
+
+        // VR Director patch: true if any active splat for this camera is an overlay (miniature) splat.
+        public bool HasOverlaySplatsForCamera(Camera cam)
+        {
+            if (cam.cameraType == CameraType.Preview)
+                return false;
+            foreach (var kvp in m_Splats)
+            {
+                var gs = kvp.Key;
+                if (gs == null || !gs.isActiveAndEnabled || !gs.renderVisible || !gs.HasValidAsset || !gs.HasValidRenderSetup)
+                    continue;
+                if ((cam.cullingMask & (1 << gs.gameObject.layer)) == 0)
+                    continue;
+                if (gs.m_RenderOrder > 0)
+                    return true;
+            }
+            return false;
         }
 
         // New optimized method that prepares everything once for stereo rendering
@@ -298,6 +319,13 @@ namespace GaussianSplatting.Runtime
     [ExecuteInEditMode]
     public class GaussianSplatRenderer : MonoBehaviour
     {
+        // VR Director patch: optional black backdrop drawn between 1:1 (m_RenderOrder <= 0)
+        // and miniature (m_RenderOrder > 0) splat passes so miniature splats sit cleanly inside
+        // their black diorama space without the 1:1 room splats bleeding through.
+        public static Mesh s_OverlayBackdropMesh;
+        public static Transform s_OverlayBackdropTransform;
+        public static Material s_OverlayBackdropMaterial;
+
         public enum RenderMode
         {
             Splats,

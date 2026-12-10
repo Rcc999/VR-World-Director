@@ -77,6 +77,7 @@ namespace VRDirector.Editor
             world.origin = Object.FindFirstObjectByType<XROrigin>();
             Bake(world, JObject.Parse(File.ReadAllText(jsonPath)), folder);
             CameraToolsBuilder.AddWorldMenu(scene, world.origin, world);
+            CameraToolsBuilder.BakeMiniatureBounds(scene);
 
             Directory.CreateDirectory(WorldState.ScenesFolder);
             string path = $"{WorldState.ScenesFolder}{world.sceneName}.unity";

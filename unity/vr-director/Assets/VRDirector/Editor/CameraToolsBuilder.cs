@@ -1,5 +1,10 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
+using GaussianSplatting.Runtime;
 using MixedReality.Toolkit.SpatialManipulation;
 using MixedReality.Toolkit.UX;
 using TMPro;
@@ -8,6 +13,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace VRDirector.Editor
 {
@@ -19,6 +25,7 @@ namespace VRDirector.Editor
     public static class CameraToolsBuilder
     {
         const string MaterialDir = "Assets/VRDirector/Materials";
+        const string ShaderDir = "Assets/VRDirector/Shaders";
         const string HandMenuPrefab = "Packages/org.mixedrealitytoolkit.uxcomponents.noncanvas/HandMenu/HandMenu.prefab";
         const string ButtonPrefab = "Packages/org.mixedrealitytoolkit.uxcomponents.noncanvas/Button/128x32/PressableButton_128x32mm_TextOnly.prefab";
         const string FontAsset = "Packages/org.mixedrealitytoolkit.standardassets/Fonts/Selawik-Semibold-MRTKIcons SDF.asset";
@@ -53,6 +60,20 @@ namespace VRDirector.Editor
             jump.rayMaterial = jumpGizmo;
             jump.font = font;
 
+            var mini = toolGo.AddComponent<MiniatureModeTool>();
+            mini.origin = origin;
+            mini.locomotion = locomotion;
+            mini.cameraTool = tool;
+            mini.jumpTool = jump;
+            mini.backdropShader = AssetDatabase.LoadAssetAtPath<Shader>($"{ShaderDir}/MiniatureBackdrop.shader");
+            mini.meshClipShader = AssetDatabase.LoadAssetAtPath<Shader>($"{ShaderDir}/MiniatureMesh.shader");
+            mini.pointCloudClipShader = AssetDatabase.LoadAssetAtPath<Shader>($"{ShaderDir}/MiniaturePointCloud.shader");
+            mini.lineClipShader = AssetDatabase.LoadAssetAtPath<Shader>($"{ShaderDir}/MiniatureLine.shader");
+            mini.bodyMaterial = body;
+            mini.lineMaterial = line;
+            mini.screenMaterial = screen;
+            mini.font = font;
+
             var shot = toolGo.AddComponent<ShotRenderer>();
             shot.tool = tool;
             shot.origin = origin;
@@ -60,6 +81,7 @@ namespace VRDirector.Editor
             shot.font = font;
             shot.locomotion = locomotion;
             shot.jumpTool = jump;
+            shot.miniatureTool = mini;
 
             var menuPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HandMenuPrefab);
             var buttonPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ButtonPrefab);
@@ -83,15 +105,15 @@ namespace VRDirector.Editor
                 hc.SafeZone = HandConstraint.SolverSafeZone.AtopPalm;
                 hc.SafeZoneBuffer = 0.05f;
             }
-            // Two headed columns (CAMERAS | SHOTS), then a divider and movement / scene
-            // buttons: Jump | Fall, Worlds | World state (world state scenes only, AddWorldMenu),
-            // Reset position | Help.
+            // Two headed columns (CAMERAS | SHOTS), then a divider and viewing / movement
+            // buttons: Jump | Fall, Miniature | Roof cut, Worlds | World state (world state
+            // scenes only, AddWorldMenu), Reset position | Help.
             string[] labels = { "New camera", "Undo", "Clear all", "Save", "Reset position",
                                 "Speed: Medium", "Generate", "Shots", "Help", "Worlds",
-                                "Jump", "Fall" };
-            (int col, int row)[] slots = { (0, 0), (0, 1), (0, 2), (0, 3), (0, 6),
-                                           (1, 0), (1, 1), (1, 2), (1, 6), (0, 5),
-                                           (0, 4), (1, 4) };
+                                "Jump", "Fall", "Miniature", "Roof cut" };
+            (int col, int row)[] slots = { (0, 0), (0, 1), (0, 2), (0, 3), (0, 7),
+                                           (1, 0), (1, 1), (1, 2), (1, 7), (0, 6),
+                                           (0, 4), (1, 4), (0, 5), (1, 5) };
             backplate.localScale = new Vector3(MenuWidth, MenuHeight, 0.02f);
 
             var buttons = new PressableButton[labels.Length];
@@ -117,11 +139,13 @@ namespace VRDirector.Editor
             shot.menu = menuGo;
             menu.locomotion = locomotion;
             menu.jumpTool = jump;
+            menu.miniatureTool = mini;
             (menu.newCamera, menu.undo, menu.clear, menu.save, menu.resetPosition) =
                 (buttons[0], buttons[1], buttons[2], buttons[3], buttons[4]);
             (menu.speed, menu.generate, menu.shotsButton, menu.helpButton, menu.worldsButton) =
                 (buttons[5], buttons[6], buttons[7], buttons[8], buttons[9]);
-            (menu.jumpButton, menu.fallButton) = (buttons[10], buttons[11]);
+            (menu.jumpButton, menu.fallButton, menu.miniatureButton, menu.roofCutButton) =
+                (buttons[10], buttons[11], buttons[12], buttons[13]);
             menu.help = AddHelpPanel(scene, origin, font, buttonPrefab);
             menu.shots = AddShotsPanel(scene, origin, font, buttonPrefab, tool, shot, locomotion);
             menu.worlds = AddWorldsPanel(scene, origin, font, buttonPrefab, shot);
@@ -154,10 +178,10 @@ namespace VRDirector.Editor
         }
 
         // Hand menu grid: 128x32 mm buttons with 12 mm gaps (16 mm between columns); rows 0-3
-        // under the column headers, rows 4-6 below a divider. Centered on the menu.
+        // under the column headers, rows 4-7 below a divider. Centered on the menu.
         const float MenuStep = 0.044f, MenuColumn = 0.144f, DividerGap = 0.016f;
-        const float MenuWidth = 2 * MenuColumn + 0.012f, MenuHeight = 0.352f;
-        const float MenuTop = 0.126f; // row 0
+        const float MenuWidth = 2 * MenuColumn + 0.012f, MenuHeight = 0.396f;
+        const float MenuTop = 0.148f; // row 0
         const float MenuHeaderY = MenuTop + 0.034f;
 
         internal static Vector3 MenuSlot(int col, int row) => new(
@@ -215,10 +239,11 @@ namespace VRDirector.Editor
             var collection = menu.GetComponentsInChildren<Transform>(true).First(t => t.name == "ButtonCollection");
             var b = (GameObject)PrefabUtility.InstantiatePrefab(buttonPrefab, collection);
             b.name = "World state";
-            b.transform.localPosition = MenuSlot(1, 5);
+            b.transform.localPosition = MenuSlot(1, 6);
             StyleButton(b, "World state");
             SceneLayers.SetLayerRecursively(b, menu.gameObject.layer);
             menu.worldStateButton = b.GetComponent<PressableButton>();
+            if (menu.miniatureTool != null) menu.miniatureTool.worldState = world;
 
             var go = new GameObject("World Panel");
             SceneManager.MoveGameObjectToScene(go, scene);
@@ -431,6 +456,7 @@ namespace VRDirector.Editor
                 Add(scene, origin);
                 var world = Object.FindFirstObjectByType<WorldState>(FindObjectsInactive.Include);
                 if (world != null) AddWorldMenu(scene, origin, world);
+                BakeMiniatureBounds(scene);
 
                 EditorSceneManager.SaveScene(scene, path);
                 updated++;
@@ -441,6 +467,226 @@ namespace VRDirector.Editor
             if (!Application.isBatchMode && !string.IsNullOrEmpty(current) && File.Exists(current))
                 EditorSceneManager.OpenScene(current, OpenSceneMode.Single);
             Debug.Log($"[VR Director] Refreshed {updated} viewer scene(s).");
+        }
+
+        /// <summary>
+        /// Computes outlier-free core focus bounds for MiniatureModeTool from the scene's
+        /// actual geometry (excluding 150 m sky domes, distant sky triangles, and splat floaters)
+        /// and bakes them onto the component so opening Miniature Mode is instantaneous on-headset.
+        /// </summary>
+        internal static void BakeMiniatureBounds(Scene scene)
+        {
+            var mini = scene.GetRootGameObjects()
+                .SelectMany(g => g.GetComponentsInChildren<MiniatureModeTool>(true))
+                .FirstOrDefault();
+            if (mini == null) return;
+
+            int sceneLayer = SceneLayers.Scene;
+            var xs = new List<float>(4096);
+            var ys = new List<float>(4096);
+            var zs = new List<float>(4096);
+
+            // 1) MeshRenderers on the Scene layer (.obj Puffin views, .ply point clouds, or fallback bounds).
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (mr.gameObject.layer != sceneLayer) continue;
+                    if (IsSkyDomeName(mr.transform)) continue;
+                    var mf = mr.GetComponent<MeshFilter>();
+                    if (mf == null || mf.sharedMesh == null) continue;
+
+                    string assetPath = AssetDatabase.GetAssetPath(mf.sharedMesh);
+                    Matrix4x4 l2w = mr.transform.localToWorldMatrix;
+
+                    if (!string.IsNullOrEmpty(assetPath) && assetPath.EndsWith(".obj", StringComparison.OrdinalIgnoreCase))
+                    {
+                        SampleObjVertices(assetPath, l2w, xs, ys, zs, maxSamplesPerMesh: 6000);
+                    }
+                    else if (!string.IsNullOrEmpty(assetPath) && assetPath.EndsWith(".ply", StringComparison.OrdinalIgnoreCase))
+                    {
+                        SamplePlyVertices(assetPath, l2w, xs, ys, zs, maxSamplesPerMesh: 25000);
+                    }
+                    else
+                    {
+                        Bounds b = mr.bounds;
+                        if (Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) < 50f)
+                            SampleBoundsCorners(b, xs, ys, zs);
+                    }
+                }
+
+                // 2) GaussianSplatRenderers on the Scene layer (sample chunk centers for outlier-free room bounds).
+                foreach (var gs in root.GetComponentsInChildren<GaussianSplatRenderer>(true))
+                {
+                    if (gs.gameObject.layer != sceneLayer || gs.m_Asset == null) continue;
+                    SampleSplatChunks(gs.m_Asset, gs.transform.localToWorldMatrix, xs, ys, zs);
+                }
+            }
+
+            if (xs.Count < 16)
+            {
+                mini.hasBakedBounds = false;
+                return;
+            }
+
+            // Exclude far sky pixels (> 35 m from seed eye) when the majority of geometry is core architecture.
+            var nearX = new List<float>(xs.Count);
+            var nearY = new List<float>(ys.Count);
+            var nearZ = new List<float>(zs.Count);
+            for (int i = 0; i < xs.Count; i++)
+            {
+                float dx = xs[i], dy = ys[i] - 1.5f, dz = zs[i];
+                if (dx * dx + dy * dy + dz * dz <= 35f * 35f)
+                {
+                    nearX.Add(xs[i]); nearY.Add(ys[i]); nearZ.Add(zs[i]);
+                }
+            }
+            if (nearX.Count >= xs.Count * 0.45f && nearX.Count >= 16)
+            {
+                xs = nearX; ys = nearY; zs = nearZ;
+            }
+
+            xs.Sort(); ys.Sort(); zs.Sort();
+            // Tight core percentiles (p05..p95) keep distant peripheral edges from shrinking the main space.
+            Vector3 min = new(Quantile(xs, 0.05f), Quantile(ys, 0.02f), Quantile(zs, 0.05f));
+            Vector3 max = new(Quantile(xs, 0.95f), Quantile(ys, 0.98f), Quantile(zs, 0.95f));
+            Vector3 size = Vector3.Max(max - min, Vector3.one * 1.0f);
+            Vector3 center = (min + max) * 0.5f;
+
+            mini.hasBakedBounds = true;
+            mini.bakedBoundsCenter = center;
+            mini.bakedBoundsSize = size;
+            mini.bakedIndoorHint = size.y < 4.5f && Mathf.Max(size.x, size.z) < 14f;
+            EditorUtility.SetDirty(mini);
+            Debug.Log($"[VR Director] Baked miniature bounds for {scene.name}: center={center:F2}, size={size:F2}, indoor={mini.bakedIndoorHint}");
+        }
+
+        static bool IsSkyDomeName(Transform t)
+        {
+            for (; t != null; t = t.parent)
+                if (t.name.IndexOf("dome", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+            return false;
+        }
+
+        static float Quantile(List<float> sorted, float q) =>
+            sorted[Mathf.Clamp(Mathf.RoundToInt(q * (sorted.Count - 1)), 0, sorted.Count - 1)];
+
+        static void SampleBoundsCorners(Bounds b, List<float> xs, List<float> ys, List<float> zs)
+        {
+            Vector3 c = b.center, e = b.extents;
+            for (int i = 0; i < 8; i++)
+            {
+                xs.Add(c.x + ((i & 1) != 0 ? e.x : -e.x));
+                ys.Add(c.y + ((i & 2) != 0 ? e.y : -e.y));
+                zs.Add(c.z + ((i & 4) != 0 ? e.z : -e.z));
+            }
+        }
+
+        static void SampleObjVertices(string assetPath, Matrix4x4 l2w, List<float> xs, List<float> ys, List<float> zs, int maxSamplesPerMesh)
+        {
+            if (!File.Exists(assetPath)) return;
+            var localPts = new List<Vector3>(1024);
+            int seen = 0;
+            // Read with modest stride so even 140k-vertex OBJ views sample quickly.
+            const int stride = 12;
+            using var sr = new StreamReader(assetPath);
+            string line;
+            while ((line = sr.ReadLine()) != null)
+            {
+                if (line.Length < 6 || line[0] != 'v' || line[1] != ' ') continue;
+                if ((seen++ % stride) != 0) continue;
+                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 4) continue;
+                if (float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float vx)
+                    && float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float vy)
+                    && float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float vz))
+                {
+                    // Unity's OBJ ModelImporter negates X on import (right-handed OBJ -> left-handed Unity).
+                    localPts.Add(new Vector3(-vx, vy, vz));
+                }
+            }
+            if (localPts.Count == 0) return;
+            int step = Mathf.Max(1, localPts.Count / maxSamplesPerMesh);
+            for (int i = 0; i < localPts.Count; i += step)
+            {
+                Vector3 w = l2w.MultiplyPoint3x4(localPts[i]);
+                xs.Add(w.x); ys.Add(w.y); zs.Add(w.z);
+            }
+        }
+
+        static void SamplePlyVertices(string assetPath, Matrix4x4 l2w, List<float> xs, List<float> ys, List<float> zs, int maxSamplesPerMesh)
+        {
+            if (!File.Exists(assetPath)) return;
+            byte[] data = File.ReadAllBytes(assetPath);
+            int pos = 0, count = -1, stride = 0, xOff = -1, yOff = -1, zOff = -1;
+            bool inVertex = false;
+            while (pos < data.Length)
+            {
+                int eol = Array.IndexOf(data, (byte)'\n', pos);
+                if (eol < 0) return;
+                var parts = Encoding.ASCII.GetString(data, pos, eol - pos).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                pos = eol + 1;
+                if (parts.Length == 0) continue;
+                if (parts[0] == "end_header") break;
+                if (parts[0] == "element" && parts.Length >= 3)
+                {
+                    inVertex = parts[1] == "vertex";
+                    if (inVertex) int.TryParse(parts[2], out count);
+                }
+                else if (parts[0] == "property" && inVertex && parts.Length >= 3 && parts[1] != "list")
+                {
+                    if (parts[2] == "x") xOff = stride;
+                    else if (parts[2] == "y") yOff = stride;
+                    else if (parts[2] == "z") zOff = stride;
+                    stride += parts[1] switch
+                    {
+                        "char" or "int8" or "uchar" or "uint8" => 1,
+                        "short" or "int16" or "ushort" or "uint16" => 2,
+                        "double" or "float64" => 8,
+                        _ => 4
+                    };
+                }
+            }
+            if (count <= 0 || stride <= 0 || xOff < 0 || yOff < 0 || zOff < 0) return;
+            if (pos + (long)count * stride > data.Length) return;
+            int step = Mathf.Max(1, count / maxSamplesPerMesh);
+            for (int i = 0; i < count; i += step)
+            {
+                int b = pos + i * stride;
+                Vector3 p = new(BitConverter.ToSingle(data, b + xOff),
+                                BitConverter.ToSingle(data, b + yOff),
+                                BitConverter.ToSingle(data, b + zOff));
+                Vector3 w = l2w.MultiplyPoint3x4(p);
+                xs.Add(w.x); ys.Add(w.y); zs.Add(w.z);
+            }
+        }
+
+        static void SampleSplatChunks(GaussianSplatAsset asset, Matrix4x4 l2w, List<float> xs, List<float> ys, List<float> zs)
+        {
+            if (asset.chunkData != null && asset.chunkData.bytes != null && asset.chunkData.bytes.Length >= 64)
+            {
+                byte[] bytes = asset.chunkData.bytes;
+                const int chunkBytes = 64; // 4 uint col + 6 float pos + 3 uint scl + 3 uint sh
+                int n = bytes.Length / chunkBytes;
+                for (int i = 0; i < n; i++)
+                {
+                    int off = i * chunkBytes + 16;
+                    float x0 = BitConverter.ToSingle(bytes, off);
+                    float x1 = BitConverter.ToSingle(bytes, off + 4);
+                    float y0 = BitConverter.ToSingle(bytes, off + 8);
+                    float y1 = BitConverter.ToSingle(bytes, off + 12);
+                    float z0 = BitConverter.ToSingle(bytes, off + 16);
+                    float z1 = BitConverter.ToSingle(bytes, off + 20);
+                    Vector3 center = new((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f);
+                    Vector3 w = l2w.MultiplyPoint3x4(center);
+                    xs.Add(w.x); ys.Add(w.y); zs.Add(w.z);
+                }
+                return;
+            }
+            Bounds b = MiniatureModeTool.TransformBounds(l2w, new Bounds((asset.boundsMin + asset.boundsMax) * 0.5f,
+                                                                         asset.boundsMax - asset.boundsMin));
+            SampleBoundsCorners(b, xs, ys, zs);
         }
 
         /// <summary>TextMeshPro needs its settings + default shaders imported once per project.</summary>

@@ -31,6 +31,7 @@ namespace VRDirector
         public XROrigin origin;
         public VRLocomotion locomotion;
         public VRJumpTool jumpTool;
+        public MiniatureModeTool miniatureTool;
         [Tooltip("Hand menu root, hidden while a shot renders.")]
         public GameObject menu;
         public Material screenMaterial;
@@ -89,6 +90,7 @@ namespace VRDirector
         public void Generate()
         {
             if (rendering) return;
+            if (miniatureTool != null && miniatureTool.IsActive) miniatureTool.Exit();
             frames = SampleFrames(tool.Cameras.Select(c => new Pose(c.transform.position, c.transform.rotation)).ToList());
             if (frames == null)
             {
@@ -112,6 +114,7 @@ namespace VRDirector
         public void Ride(ShotLibrary.Shot shot)
         {
             if (rendering || shot == null || shot.FrameCount < 2) return;
+            if (miniatureTool != null && miniatureTool.IsActive) miniatureTool.Exit();
             Stop();
             ride = StartCoroutine(RidePath(shot.data));
         }
@@ -195,6 +198,7 @@ namespace VRDirector
             if (menu != null && extraLayers == 0) menu.SetActive(!on);
             tool.SetInteractive(!on);
             if (jumpTool != null) jumpTool.SetInteractive(!on);
+            if (miniatureTool != null) miniatureTool.SetInteractive(!on);
             if (locomotion != null) locomotion.enabled = !on;
         }
 

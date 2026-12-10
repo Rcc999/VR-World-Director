@@ -31,6 +31,7 @@ namespace VRDirector
 
         public IReadOnlyList<PathCamera> Cameras => cameras;
         public bool IsHolding => held != null;
+        public event Action OnCamerasChanged;
 
         [Serializable] public class SavedCamera
         {
@@ -56,6 +57,7 @@ namespace VRDirector
         PathCamera held;
         HandInput right;
         LineRenderer path;
+        bool visualsVisible = true;
         const int SamplesPerSegment = 20;
 
         void Awake()
@@ -100,6 +102,7 @@ namespace VRDirector
             if (cameras.Count == 0) return;
             Destroy(cameras[^1].gameObject);
             cameras.RemoveAt(cameras.Count - 1);
+            OnCamerasChanged?.Invoke();
         }
 
         public void Clear()
@@ -107,6 +110,40 @@ namespace VRDirector
             CancelHeld();
             foreach (var c in cameras) Destroy(c.gameObject);
             cameras.Clear();
+            OnCamerasChanged?.Invoke();
+        }
+
+        /// <summary>Places a camera directly at a canonical 1:1 world pose (e.g. authored in Miniature Mode).</summary>
+        public PathCamera AddCameraAt(Vector3 position, Quaternion rotation, bool grabbable = true)
+        {
+            var cam = PathCamera.Create(transform, bodyMaterial, lineMaterial, screenMaterial, font, previewSize);
+            cam.transform.SetPositionAndRotation(position, PathCamera.Level(rotation));
+            cam.SetNumber(cameras.Count + 1);
+            cam.SetPreview(false);
+            cam.SetGrabbable(grabbable && enabled);
+            cam.SetVisualsVisible(visualsVisible);
+            cameras.Add(cam);
+            OnCamerasChanged?.Invoke();
+            return cam;
+        }
+
+        /// <summary>Enables or disables grabbing on all placed 1:1 cameras without stopping path redraws.</summary>
+        public void SetCamerasGrabbable(bool on)
+        {
+            foreach (var c in cameras)
+                if (c != null) c.SetGrabbable(on && enabled);
+        }
+
+        /// <summary>
+        /// Hides or shows 1:1 camera models and the 1:1 path line (e.g. while Miniature Mode is open
+        /// so nearby 1:1 camera models never poke through the black diorama box).
+        /// </summary>
+        public void SetVisualsVisible(bool visible)
+        {
+            visualsVisible = visible;
+            foreach (var c in cameras)
+                if (c != null) c.SetVisualsVisible(visible);
+            if (path != null) path.enabled = visible;
         }
 
         public void Save()
@@ -133,14 +170,18 @@ namespace VRDirector
         /// <summary>Replaces the placed cameras (e.g. with a shot's keyframes, to edit it).</summary>
         public void SetCameras(IEnumerable<SavedCamera> keyframes)
         {
-            Clear();
+            CancelHeld();
+            foreach (var c in cameras) Destroy(c.gameObject);
+            cameras.Clear();
             foreach (var c in keyframes ?? Array.Empty<SavedCamera>())
             {
                 var cam = PathCamera.Create(transform, bodyMaterial, lineMaterial, screenMaterial, font, previewSize);
                 cam.transform.SetPositionAndRotation(c.position, c.rotation);
                 cam.SetGrabbable(enabled);
+                cam.SetVisualsVisible(visualsVisible);
                 cameras.Add(cam);
             }
+            OnCamerasChanged?.Invoke();
         }
 
         /// <summary>Lock or unlock all camera editing (while a shot renders).</summary>
@@ -171,6 +212,7 @@ namespace VRDirector
             // The pinch that placed the camera already started blocked, so it will not
             // turn into a drag; free the hand for the next pinch.
             if (locomotion != null) locomotion.blockedHands.Remove(Hand.Right);
+            OnCamerasChanged?.Invoke();
         }
 
         void FollowHand(bool snap)

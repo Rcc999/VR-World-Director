@@ -108,7 +108,18 @@ namespace VRDirector
             SetVisualsActive(false);
         }
 
-        void OnEnable() => right.Enable();
+        void OnEnable()
+        {
+            right.Enable();
+#if UNITY_EDITOR
+            if (origin != null && origin.Camera != null)
+            {
+                var e = origin.Camera.transform.localEulerAngles;
+                editorYaw = e.y;
+                editorPitch = e.x > 180f ? e.x - 360f : e.x;
+            }
+#endif
+        }
 
         void OnDisable()
         {
@@ -537,7 +548,7 @@ namespace VRDirector
             var camT = origin.Camera.transform;
             if (camT.position.y - origin.transform.position.y < 0.5f)
             {
-                var offset = origin.CameraFloorOffsetObject != null
+                var offset = (origin.CameraFloorOffsetObject != null && origin.CameraFloorOffsetObject != origin.gameObject)
                     ? origin.CameraFloorOffsetObject.transform
                     : camT;
                 var lp = offset.localPosition;
