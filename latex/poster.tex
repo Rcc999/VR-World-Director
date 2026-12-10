@@ -535,38 +535,41 @@
 };
 
 
-% --- SUB-BLOCK B: THREE VR MODES (79.5mm each + 6.25mm gaps = 251mm) ---
+% --- SUB-BLOCK B: THREE VR MODES AS 3 WIDE HORIZONTAL ROWS (251mm x 62mm each) ---
 \node[
   anchor=north west,
   align=flush left,
   inner sep=0pt
 ] at (330mm, 274mm) {\SubHead{VR Authoring \& Viewing Modes}};
 
-% === TODO: Replace black box 1 with Immersive vs. Miniature screenshot ===
+% Row 1: Immersive vs. Miniature (y = 201mm .. 263mm, h = 62mm)
+% === TODO: Replace black box 1 with wide Immersive vs. Miniature screenshot ===
 \draw[fill=PalBlueFill, draw=PalBlue, line width=1.2pt, rounded corners=3mm]
-  (330mm, 66mm) rectangle (409.5mm, 263mm);
-\DrawBlackBox{334.5}{258.5}{70.5}{101}{Immersive vs.\\Miniature Mode}{Insert VR image}
-\node[anchor=north west, text width=70.5mm, align=flush left, inner sep=0pt] at (334.5mm, 150.5mm) {%
-  {\fontsize{15.5}{19.5}\selectfont\BoldFont\color{PalBlueText}Miniature \& Immersive}\\[5pt]
-  {\fontsize{14.5}{20.5}\selectfont\color{InkBlack}Place cameras fast in miniature, then refine orientation at 1:1 scale.}%
+  (330mm, 201mm) rectangle (581mm, 263mm);
+\DrawBlackBox{334}{259}{138}{54}{Immersive vs. Miniature Mode}{Insert wide VR comparison image}
+\node[anchor=west, text width=99mm, align=flush left, inner sep=0pt] at (478mm, 232mm) {%
+  {\fontsize{15.8}{19.5}\selectfont\BoldFont\color{PalBlueText}Miniature \& Immersive}\\[5pt]
+  {\fontsize{14.2}{19.5}\selectfont\color{InkBlack}Place cameras fast in miniature, then refine orientation at 1:1 scale.}%
 };
 
-% === TODO: Replace black box 2 with Ride the Shot vs. Screen screenshot ===
+% Row 2: Ride the Shot vs. Screen (y = 133.5mm .. 195.5mm, h = 62mm)
+% === TODO: Replace black box 2 with wide Ride the Shot vs. Screen screenshot ===
 \draw[fill=PalPinkFill, draw=PalPink, line width=1.2pt, rounded corners=3mm]
-  (415.75mm, 66mm) rectangle (495.25mm, 263mm);
-\DrawBlackBox{420.25}{258.5}{70.5}{101}{Ride the Shot\\vs. Screen}{Insert VR image}
-\node[anchor=north west, text width=70.5mm, align=flush left, inner sep=0pt] at (420.25mm, 150.5mm) {%
-  {\fontsize{15.5}{19.5}\selectfont\BoldFont\color{PalPinkText}Ride vs. Static Screen}\\[5pt]
-  {\fontsize{14.5}{20.5}\selectfont\color{InkBlack}Watch takes on a virtual screen, or ride directly along your camera path.}%
+  (330mm, 133.5mm) rectangle (581mm, 195.5mm);
+\DrawBlackBox{334}{191.5}{138}{54}{Ride the Shot vs. Screen}{Insert wide VR comparison image}
+\node[anchor=west, text width=99mm, align=flush left, inner sep=0pt] at (478mm, 164.5mm) {%
+  {\fontsize{15.8}{19.5}\selectfont\BoldFont\color{PalPinkText}Ride vs. Static Screen}\\[5pt]
+  {\fontsize{14.2}{19.5}\selectfont\color{InkBlack}Watch takes on a virtual screen, or ride directly along your camera path.}%
 };
 
-% === TODO: Replace black box 3 with Hands Only & Jump screenshot ===
+% Row 3: Hands Only & Jump (y = 66mm .. 128mm, h = 62mm)
+% === TODO: Replace black box 3 with wide Hands Only & Jump screenshot ===
 \draw[fill=PalOrangeFill, draw=PalOrange, line width=1.2pt, rounded corners=3mm]
-  (501.5mm, 66mm) rectangle (581mm, 263mm);
-\DrawBlackBox{506}{258.5}{70.5}{101}{Hands Only\\\& Jump}{Insert VR image}
-\node[anchor=north west, text width=70.5mm, align=flush left, inner sep=0pt] at (506mm, 150.5mm) {%
-  {\fontsize{15.5}{19.5}\selectfont\BoldFont\color{PalOrangeText}Hands Only \& Jump}\\[5pt]
-  {\fontsize{14.5}{20.5}\selectfont\color{InkBlack}Pinch air to pull around and jump upward to place elevated viewpoints.}%
+  (330mm, 66mm) rectangle (581mm, 128mm);
+\DrawBlackBox{334}{124}{138}{54}{Hands Only \& Jump}{Insert wide VR interaction image}
+\node[anchor=west, text width=99mm, align=flush left, inner sep=0pt] at (478mm, 97mm) {%
+  {\fontsize{15.8}{19.5}\selectfont\BoldFont\color{PalOrangeText}Hands Only \& Jump}\\[5pt]
+  {\fontsize{14.2}{19.5}\selectfont\color{InkBlack}Pinch air to pull around and jump upward to place elevated viewpoints.}%
 };
 
 
