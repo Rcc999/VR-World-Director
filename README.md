@@ -22,21 +22,27 @@ The two splat approaches share capture → camera poses (COLMAP) → training (B
 
 Works on the Galaxy XR with hands only (no controllers):
 
-1. **Move** in the room: pinch empty space and pull, two-hand pinch to turn. A help panel with
-   all gestures opens at start (and from *Help* in the menu).
-2. **Place cameras** from the left-palm menu: *New camera* puts a camera in your right hand with a
-   live preview of its view on its back; aim and pinch to place it. Cameras are numbered 1, 2, 3…
-   and joined by a smooth path. Pinch a camera to move or rotate it; it never rolls, so the
-   horizon stays level.
-3. **Save** the cameras (`camera_path_<scene>.json` on the headset, reloaded at start).
-4. **Generate**: pick *Speed* (Slow / Medium / Fast), then *Generate*. A hidden camera flies along
+1. **Move** in the room: pinch empty space and pull, two-hand pinch to turn, or use *Jump* / *Fall*
+   from the menu for elevated viewpoints. A help panel with all gestures opens at start (and from
+   *Help* in the menu).
+2. **Miniature mode** (left-palm menu → *Miniature*): opens a tabletop World-in-Miniature inside a
+   pure-black 3D diorama space in front of you while you stay in the 1:1 scene. Pinch-drag to pan in
+   3D, two-hand pinch to turn and spread/pinch to zoom, and toggle *Roof cut* to see inside indoor
+   rooms. Place or move cameras quickly in miniature with a live 1:1 preview and floating viewfinder,
+   then press *Exit mini* to return to your exact 1:1 spot to refine orientation.
+3. **Place cameras** from the left-palm menu: *New camera* puts a camera in your right hand with a
+   live preview of its view on its back; aim and pinch to place it (works in both 1:1 and miniature
+   modes). Cameras are numbered 1, 2, 3… and joined by a smooth path. Pinch a camera to move or
+   rotate it; it never rolls, so the horizon stays level.
+4. **Save** the cameras (`camera_path_<scene>.json` on the headset, reloaded at start).
+5. **Generate**: pick *Speed* (Slow / Medium / Fast), then *Generate*. A hidden camera flies along
    the path and renders the splat into a new shot, named shot1, shot2… (1280×720, 30 fps PNGs +
-   `shot.json` with every frame's
-   pose); then you are back at the start of the scene; the *Shots* panel lists
-   your shots: *Watch* (screen), *Ride* (you move along the path), *Edit* (its cameras come back;
-   Generate makes a new shot and keeps the old), *Rename*, *Delete*.
-5. **Get the video**: plug in the headset and run `server/shots/pull_shot.sh [name]` → MP4 on the Mac.
-6. **Worlds**: switch between the 3DGS room and the Puffin worlds; each keeps its own cameras and shots.
+   `shot.json` with every frame's pose); then you are back at the start of the scene; the *Shots*
+   panel lists your shots: *Watch* (floating screen in a dark screening room), *Ride* (you move
+   along the path), *Edit* (its cameras come back; Generate makes a new shot and keeps the old),
+   *Rename*, *Delete*.
+6. **Get the video**: plug in the headset and run `server/shots/pull_shot.sh [name]` → MP4 on the Mac.
+7. **Worlds**: switch between the 3DGS room and the Puffin worlds; each keeps its own cameras and shots.
 
 With the 3DGS room, "generate" means *rendering* the existing scene along the path. Later, the same
 path (`shot.json`) is what a world model like Puffin-World would take to generate new views.
@@ -70,6 +76,17 @@ it in the headset you can skip steps 1–3 except installing Unity.
 | `data/room/` | Test captures: 4 photos of one room (Git LFS). The 3 videos are not in git (too large); ask Rayane, put them in `data/room/`. |
 | `third_party/Puffin/` | Puffin-World upstream (git submodule, pinned). Only `Puffin-World/` is used. |
 | `docs/` | Proposal and notes. |
+| `latex/` | A1 landscape research poster (`poster.tex`, `poster.pdf`, `poster_preview.png`, bundled Roboto fonts, and assets). |
+
+## Poster (`latex/`)
+
+The A1 landscape poster is built with XeLaTeX using locally bundled Roboto fonts (`latex/fonts/`) and figures (`latex/assets/`):
+
+```bash
+cd latex
+make          # builds poster.pdf
+make preview  # builds poster.pdf and renders poster_preview.png (requires Ghostscript)
+```
 
 ## Setup
 
