@@ -89,6 +89,9 @@
 
 \color{InkBlack}
 
+% Puffin-World scheme drawn natively in TikZ (real images in assets/puffin/)
+\input{puffin_scheme.tex}
+
 % ============================================================================
 % TYPOGRAPHIC SCALE
 % ============================================================================
@@ -322,9 +325,8 @@
   \hspace{4mm}{\fontsize{14}{17}\selectfont\MediumFont\color{PalVioletText}Primary Backbone · Unified RGB, depth \& gravity aware 3D world model}%
 };
 
-% Embedded Puffin World diagram filling card (1024x612 -> 264mm x 157.8mm!)
-\node[anchor=center, inner sep=0pt] at (165mm, 185mm)
-  {\includegraphics[width=264mm]{assets/puffin_diagram.jpg}};
+% Puffin World scheme, native TikZ (top-left corner, width in mm; height = width*1100/1840 = 157.8mm)
+\DrawPuffinScheme{33}{266}{264}
 
 % Compact Atlas Card with Official World Labs Logo (y = 65mm .. 92mm, h = 27mm)
 \draw[

@@ -1,0 +1,149 @@
+% ============================================================================
+% Puffin-World overview scheme (v4) as native TikZ: vector text and shapes in
+% the poster's Roboto, real images from assets/puffin/.
+%
+% Use: \input{puffin_scheme.tex} in the preamble (after tikz, graphicx, fontspec
+% and the poster's colours and fonts), then inside the poster's tikzpicture:
+%     \DrawPuffinScheme{<x mm>}{<y mm>}{<width mm>}
+% (x, y) is the scheme's TOP-LEFT corner on the page; its height is width*1100/1840.
+% All coordinates below are in the design's pixels (1840 x 1100, y pointing down).
+% ============================================================================
+
+\newdimen\PuL   % one design pixel
+\makeatletter\newcommand{\PuStrip}{\strip@pt}\makeatother
+
+% image clipped to a rounded rectangle, optional border
+% #1 x, #2 y, #3 w, #4 h, #5 corner radius, #6 file in assets/puffin, #7 border options (empty for none)
+\newcommand{\PuImg}[7]{%
+  \begin{scope}
+    \clip[rounded corners=#5\PuL] (#1,#2) rectangle ++(#3,#4);
+    \node[anchor=north west, inner sep=0pt] at (#1,#2)
+      {\includegraphics[width=#3\PuL, height=#4\PuL]{assets/puffin/#6}};
+  \end{scope}
+  \if\relax\detokenize{#7}\relax\else
+    \draw[#7, rounded corners=#5\PuL] (#1,#2) rectangle ++(#3,#4);
+  \fi
+}
+% image scaled to fit inside a box, centred (object-fit: contain)
+\newcommand{\PuFit}[5]{%
+  \node[anchor=center, inner sep=0pt] at ($(#1,#2)+(#3/2,#4/2)$)
+    {\includegraphics[width=#3\PuL, height=#4\PuL, keepaspectratio]{assets/puffin/#5}};
+}
+% font size in design pixels (\fontsize needs plain numbers, in points)
+\newcommand{\PuF}[2]{\pgfmathsetmacro\PuFa{#1*\PuS}\pgfmathsetmacro\PuFb{#2*\PuS}\fontsize{\PuFa}{\PuFb}\selectfont}
+% text block: #1 x, #2 y (top), #3 width, #4 content
+\newcommand{\PuText}[4]{%
+  \node[anchor=north west, inner sep=0pt, text width=#3\PuL, align=flush left] at (#1,#2) {#4};
+}
+
+\newcommand{\DrawPuffinScheme}[3]{%
+\begingroup
+\PuL=#3mm \divide\PuL by 1840
+\edef\PuS{\PuStrip\PuL}%
+\edef\PuTip{\the\dimexpr 20\PuL\relax}% arrow-tip size, as text
+\begin{scope}[shift={(#1mm,#2mm)}, x=\PuL, y=-\PuL,
+              puarrow/.style={line width=5\PuL, -{Stealth[length=\PuTip, width=\PuTip]}}]
+
+% ---------------- panel bands ----------------
+\filldraw[fill=PalVioletFill, draw=PalViolet, line width=3\PuL, rounded corners=26\PuL] (24,24) rectangle ++(340,1052);
+\filldraw[fill=PalOrangeFill, draw=PalOrange, line width=3\PuL, rounded corners=26\PuL] (400,24) rectangle ++(460,1052);
+\filldraw[fill=PalBlueFill,   draw=PalBlue,   line width=3\PuL, rounded corners=26\PuL] (896,24) rectangle ++(460,1052);
+\filldraw[fill=PalPinkFill,   draw=PalPink,   line width=3\PuL, rounded corners=26\PuL] (1392,24) rectangle ++(420,1052);
+
+% ---------------- arrows between panels ----------------
+\draw[puarrow, InkBlack] (368,500) -- (399,500);
+\draw[puarrow, InkBlack] (864,195) -- (919,195);
+\draw[puarrow, InkBlack] (864,800) -- (919,800);
+\draw[puarrow, InkBlack] (1336,774) -- (1415,774);
+
+% ======================= 1  Inputs =======================
+\PuText{48}{44}{300}{\PuF{36}{44}\BoldFont{\color{PalViolet}1} Inputs}
+\PuText{48}{112}{292}{\PuF{22}{28}\BoldFont\color{PalVioletText}Text}
+\filldraw[fill=PureWhite, draw=PalViolet, line width=3\PuL, rounded corners=14\PuL] (48,144) rectangle ++(292,132);
+\node[anchor=west, inner sep=0pt, text width=254\PuL, align=flush left] at (66,210)
+  {\PuF{21}{28}\bfseries\itshape ``A cozy reading room with bookshelves, a red sofa and a yellow armchair.''};
+\PuText{48}{306}{292}{\PuF{22}{28}\BoldFont\color{PalPinkText}Images}
+\foreach \x/\y/\f in {108/342/view6, 88/362/view3, 68/382/view0}{
+  \fill[black, opacity=0.18, rounded corners=12\PuL] (\x+6,\y+10) rectangle ++(230,230);
+  \PuImg{\x}{\y}{230}{230}{12}{\f.jpg}{PalPink, line width=4\PuL}
+}
+\PuText{48}{650}{292}{\PuF{22}{28}\BoldFont\color{PalOrangeText}Camera trajectory}
+\PuFit{48}{690}{292}{239}{traj_fan.png}
+
+% ======================= 2  Omni-Camera & world states =======================
+\PuText{424}{44}{412}{\PuF{36}{44}\BoldFont{\color{PalOrange}2} Omni-Camera \& world states}
+% the three tilted layers (appearance, geometry, physics), pre-rendered with their 3D transform
+\node[anchor=north west, inner sep=0pt] at (469.25,165)
+  {\includegraphics[width=350.25\PuL, height=329.25\PuL]{assets/puffin/stack.png}};
+\PuText{424}{500}{412}{\PuF{22}{30}\bfseries{\BoldFont\color{PalPinkText}Appearance}\enspace RGB}
+\PuText{424}{532}{412}{\PuF{22}{30}\bfseries{\BoldFont\color{PalBlueText}Geometry}\enspace depth}
+\PuText{424}{564}{412}{\PuF{22}{30}\bfseries{\BoldFont\color{PalOrangeText}Physics}\enspace gravity + latitude}
+\PuText{424}{626}{412}{\PuF{30}{36}\BoldFont Omni-Camera}
+\PuText{424}{664}{412}{\PuF{21}{28}\bfseries\color{MutedText}one 9-channel map per pixel}
+\PuImg{424}{704}{124}{124}{10}{up_ref.jpg}{PalOrange, line width=4\PuL}
+\PuImg{568}{704}{124}{124}{10}{lat_ref.jpg}{PalOrange, line width=4\PuL}
+\PuImg{712}{704}{124}{124}{10}{raydir_ref.jpg}{PalGreen, line width=4\PuL}
+\foreach \c/\t in {486/up vector, 630/latitude, 774/ray direction}{
+  \node[anchor=north, inner sep=0pt] at (\c,838) {\PuF{19}{24}\BoldFont \t};
+}
+\fill[PalOrange, rounded corners=3.5\PuL] (424,872) rectangle ++(268,7);
+\fill[PalGreen,  rounded corners=3.5\PuL] (712,872) rectangle ++(124,7);
+\PuText{424}{890}{268}{\PuF{20}{25}\color{PalOrangeText}{\BoldFont absolute}\\\bfseries tied to gravity}
+\PuText{712}{890}{124}{\PuF{20}{25}\color{PalGreenText}{\BoldFont relative}\\\bfseries camera rays}
+\PuText{424}{970}{412}{\PuF{22}{30}\BoldFont Any camera, rotation or translation, becomes one map.}
+
+% ======================= 3  One unified model =======================
+\PuText{920}{44}{412}{\PuF{36}{44}\BoldFont{\color{PalBlue}3} One unified model}
+\draw[puarrow, PalViolet] (1166,260) -- (1166,299);
+\draw[puarrow, PalOrange] (1166,390) -- (1166,429);
+\draw[puarrow, PalOrange] (1166,630) -- (1166,669);
+\draw[puarrow, PalViolet] (952,260) -- (952,669);
+\fill[PalViolet, rounded corners=18\PuL] (920,130) rectangle ++(412,130);
+\node[anchor=center, inner sep=0pt, text width=388\PuL, align=flush center, text=PureWhite] at (1126,195)
+  {{\PuF{32}{40}\BoldFont Multimodal LLM}\\{\PuF{21}{28}\bfseries understands images and text}};
+\filldraw[fill=PureWhite, draw=PalViolet, line width=3\PuL, rounded corners=14\PuL] (1000,300) rectangle ++(332,90);
+\node[anchor=center, inner sep=0pt, text width=312\PuL, align=flush center] at (1166,345)
+  {\PuF{20}{30}\BoldFont roll 16.4°\quad pitch −16.1°\\vFoV 98.6°};
+\fill[PalOrange, rounded corners=18\PuL] (1000,430) rectangle ++(332,200);
+\node[anchor=north, inner sep=0pt, text width=304\PuL, align=flush center] at (1166,444)
+  {{\PuF{26}{32}\BoldFont Physics propagation}\\{\PuF{20}{26}\bfseries gravity rotated into every view}};
+\foreach \x/\f in {1019/physics2, 1121/physics4, 1223/physics7}{
+  \PuImg{\x}{530}{90}{90}{8}{\f.jpg}{PureWhite, line width=3\PuL}
+}
+\node[rotate=90, anchor=center, inner sep=0pt] at (976,465)
+  {\PuF{19}{24}\BoldFont\color{PalVioletText}conditions generation};
+\filldraw[fill=PureWhite, draw=PalBlue, line width=4\PuL, rounded corners=18\PuL] (920,670) rectangle ++(412,360);
+\PuText{944}{686}{370}{\PuF{28}{34}\BoldFont Diffusion transformer}
+\PuText{944}{724}{370}{\PuF{20}{26}\bfseries\color{MutedText}denoises RGB and depth\\for all views at once}
+\foreach \x/\f in {944/view0, 1054/view3_noisy, 1164/view6_noisy}{
+  \PuImg{\x}{790}{100}{100}{8}{\f.jpg}{PalPink, line width=4\PuL}
+}
+\foreach \x/\f in {944/depth0, 1054/depth3_noisy, 1164/depth6_noisy}{
+  \PuImg{\x}{904}{100}{100}{8}{\f.jpg}{PalBlue, line width=4\PuL}
+}
+\node[anchor=west, inner sep=0pt] at (1274,840) {\PuF{20}{24}\BoldFont\color{PalPinkText}RGB};
+\node[anchor=west, inner sep=0pt] at (1274,954) {\PuF{20}{24}\BoldFont\color{PalBlueText}depth};
+
+% ======================= 4  Outputs =======================
+\PuText{1416}{44}{372}{\PuF{36}{44}\BoldFont{\color{PalPink}4} Outputs}
+\PuText{1416}{112}{372}{\PuF{22}{28}\BoldFont\color{PalVioletText}Camera parameters}
+\filldraw[fill=PureWhite, draw=PalOrange, line width=3\PuL, rounded corners=14\PuL] (1416,146) rectangle ++(372,118);
+\PuImg{1428}{158}{94}{94}{8}{physics0.jpg}{}
+\node[anchor=west, inner sep=0pt, text width=240\PuL, align=flush left] at (1540,205)
+  {\PuF{21}{30}\BoldFont roll 16.4°\\pitch −16.1°\\vFoV 98.6°};
+\PuText{1416}{300}{372}{\PuF{22}{28}\BoldFont\color{PalPinkText}New views + depth}
+\foreach \x/\v/\d in {1416/view1/depth1, 1544/view5/depth5, 1672/view7/depth7}{
+  \PuImg{\x}{336}{116}{116}{8}{\v.jpg}{PalPink, line width=4\PuL}
+  \PuImg{\x}{464}{116}{116}{8}{\d.jpg}{PalBlue, line width=4\PuL}
+}
+\PuText{1416}{620}{372}{\PuF{22}{28}\BoldFont\color{PalBlueText}3D point cloud}
+\PuFit{1416}{656}{372}{237}{pointcloud.png}
+\PuText{1416}{912}{372}{\PuF{22}{30}\BoldFont All views share one gravity-aligned frame, so they fuse directly into 3D.}
+
+\end{scope}
+\endgroup
+}
+
+% green used for the relative (camera ray) part, from the scheme's palette
+\providecolor{PalGreen}{HTML}{00B37E}
+\providecolor{PalGreenText}{HTML}{00875F}
