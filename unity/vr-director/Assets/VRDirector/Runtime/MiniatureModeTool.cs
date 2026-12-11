@@ -48,6 +48,7 @@ namespace VRDirector
         public Material bodyMaterial;
         public Material lineMaterial;
         public Material screenMaterial;
+        public Material outlineMaterial;
         public TMP_FontAsset font;
 
         [Header("Diorama Box Layout (m)")]
@@ -344,7 +345,7 @@ namespace VRDirector
         {
             if (!IsActive || heldProxy != null || cameraTool == null) return;
             EnsureHeldPreviewCamera();
-            heldProxy = MiniatureCameraProxy.Create(proxiesRoot, bodyMaterial, lineMaterial, screenMaterial, font);
+            heldProxy = MiniatureCameraProxy.Create(proxiesRoot, bodyMaterial, lineMaterial, screenMaterial, font, outlineMaterial);
             heldProxy.name = "Held Mini Camera";
             heldProxy.SetNumber(cameraTool.Cameras.Count + 1);
             heldProxy.SetHighlight(true);
@@ -1059,7 +1060,7 @@ namespace VRDirector
             var cams = cameraTool.Cameras;
             for (int i = 0; i < cams.Count; i++)
             {
-                var proxy = MiniatureCameraProxy.Create(proxiesRoot, bodyMaterial, lineMaterial, screenMaterial, font);
+                var proxy = MiniatureCameraProxy.Create(proxiesRoot, bodyMaterial, lineMaterial, screenMaterial, font, outlineMaterial);
                 proxy.name = $"Mini Camera {i + 1}";
                 proxy.SetNumber(i + 1);
                 proxy.SetPreviewTexture(cams[i].PreviewTexture);

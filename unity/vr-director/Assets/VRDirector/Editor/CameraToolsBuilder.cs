@@ -28,6 +28,7 @@ namespace VRDirector.Editor
         const string ShaderDir = "Assets/VRDirector/Shaders";
         const string HandMenuPrefab = "Packages/org.mixedrealitytoolkit.uxcomponents.noncanvas/HandMenu/HandMenu.prefab";
         const string ButtonPrefab = "Packages/org.mixedrealitytoolkit.uxcomponents.noncanvas/Button/128x32/PressableButton_128x32mm_TextOnly.prefab";
+        const string SliderPrefab = "Packages/org.mixedrealitytoolkit.uxcomponents.noncanvas/Slider/Slider_168x40mm_Base.prefab";
         const string FontAsset = "Packages/org.mixedrealitytoolkit.standardassets/Fonts/Selawik-Semibold-MRTKIcons SDF.asset";
         const string TmpEssentials = "Packages/com.unity.ugui/Package Resources/TMP Essential Resources.unitypackage";
 
@@ -35,10 +36,13 @@ namespace VRDirector.Editor
         {
             ImportTmpEssentialsIfMissing();
             var body = UnlitMaterial("CameraBody", Color.white);
-            var line = UnlitMaterial("PathLine", new Color(0.3f, 0.85f, 1f));
+            var line = UnlitMaterial("PathLine", new Color(0.05f, 0.72f, 1f));
             var screen = UnlitMaterial("CameraScreen", Color.white);
+            var outline = CameraOutlineMaterial();
             var jumpGizmo = TranslucentUnlitMaterial("JumpGizmo", new Color(0.35f, 0.88f, 1f, 0.48f));
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAsset);
+            var buttonPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ButtonPrefab);
+            var sliderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SliderPrefab);
             if (font == null) Debug.LogError($"[VR Director] Missing font {FontAsset}");
 
             var locomotion = origin != null ? origin.GetComponent<VRLocomotion>() : null;
@@ -51,6 +55,9 @@ namespace VRDirector.Editor
             tool.bodyMaterial = body;
             tool.lineMaterial = line;
             tool.screenMaterial = screen;
+            tool.outlineMaterial = outline;
+            tool.preciseToggleButtonPrefab = buttonPrefab;
+            tool.preciseSliderPrefab = sliderPrefab;
             tool.font = font;
 
             var jump = toolGo.AddComponent<VRJumpTool>();
@@ -72,6 +79,7 @@ namespace VRDirector.Editor
             mini.bodyMaterial = body;
             mini.lineMaterial = line;
             mini.screenMaterial = screen;
+            mini.outlineMaterial = outline;
             mini.font = font;
 
             var shot = toolGo.AddComponent<ShotRenderer>();
@@ -84,7 +92,6 @@ namespace VRDirector.Editor
             shot.miniatureTool = mini;
 
             var menuPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HandMenuPrefab);
-            var buttonPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ButtonPrefab);
             if (menuPrefab == null || buttonPrefab == null)
             {
                 Debug.LogError("[VR Director] MRTK HandMenu / button prefab not found; no menu added.");
@@ -403,6 +410,24 @@ namespace VRDirector.Editor
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat != null) return mat;
             mat = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = color };
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        static Material CameraOutlineMaterial()
+        {
+            Directory.CreateDirectory(MaterialDir);
+            string path = $"{MaterialDir}/CameraOutline.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>($"{ShaderDir}/CameraOutline.shader");
+            if (mat != null)
+            {
+                if (shader != null && mat.shader != shader) { mat.shader = shader; EditorUtility.SetDirty(mat); }
+                return mat;
+            }
+            mat = new Material(shader != null ? shader : Shader.Find("Universal Render Pipeline/Unlit"));
+            mat.SetColor("_BaseColor", Color.black);
+            mat.color = Color.black;
             AssetDatabase.CreateAsset(mat, path);
             return mat;
         }

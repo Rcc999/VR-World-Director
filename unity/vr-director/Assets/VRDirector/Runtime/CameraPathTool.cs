@@ -22,7 +22,8 @@ namespace VRDirector
     {
         public XROrigin origin;
         public VRLocomotion locomotion;
-        public Material bodyMaterial, lineMaterial, screenMaterial;
+        public Material bodyMaterial, lineMaterial, screenMaterial, outlineMaterial;
+        public GameObject preciseToggleButtonPrefab, preciseSliderPrefab;
         public TMP_FontAsset font;
         public Vector2Int previewSize = new(384, 216);
 
@@ -87,7 +88,7 @@ namespace VRDirector
         public void NewCamera()
         {
             if (held != null) return;
-            held = PathCamera.Create(transform, bodyMaterial, lineMaterial, screenMaterial, font, previewSize);
+            held = PathCamera.Create(transform, bodyMaterial, lineMaterial, screenMaterial, font, previewSize, outlineMaterial);
             held.SetNumber(cameras.Count + 1);
             held.SetPreview(true);
             held.SetGrabbable(false);
@@ -133,11 +134,12 @@ namespace VRDirector
         /// <summary>Places a camera directly at a canonical 1:1 world pose (e.g. authored in Miniature Mode).</summary>
         public PathCamera AddCameraAt(Vector3 position, Quaternion rotation, bool grabbable = true)
         {
-            var cam = PathCamera.Create(transform, bodyMaterial, lineMaterial, screenMaterial, font, previewSize);
+            var cam = PathCamera.Create(transform, bodyMaterial, lineMaterial, screenMaterial, font, previewSize, outlineMaterial);
             cam.transform.SetPositionAndRotation(position, PathCamera.Level(rotation));
             cam.SetNumber(cameras.Count + 1);
             cam.SetPreview(false);
             cam.SetGrabbable(grabbable && enabled);
+            cam.EnablePreciseControls(transform, preciseToggleButtonPrefab, preciseSliderPrefab, bodyMaterial, screenMaterial, font);
             cam.SetVisualsVisible(visualsVisible);
             cameras.Add(cam);
             OnCamerasChanged?.Invoke();
@@ -188,13 +190,15 @@ namespace VRDirector
         public void SetCameras(IEnumerable<SavedCamera> keyframes)
         {
             CancelHeld();
-            foreach (var c in cameras) Destroy(c.gameObject);
+            foreach (var c in cameras) if (c != null) MiniatureCameraProxy.SafeDestroy(c.gameObject);
             cameras.Clear();
             foreach (var c in keyframes ?? Array.Empty<SavedCamera>())
             {
-                var cam = PathCamera.Create(transform, bodyMaterial, lineMaterial, screenMaterial, font, previewSize);
+                var cam = PathCamera.Create(transform, bodyMaterial, lineMaterial, screenMaterial, font, previewSize, outlineMaterial);
                 cam.transform.SetPositionAndRotation(c.position, c.rotation);
+                cam.SetNumber(cameras.Count + 1);
                 cam.SetGrabbable(enabled);
+                cam.EnablePreciseControls(transform, preciseToggleButtonPrefab, preciseSliderPrefab, bodyMaterial, screenMaterial, font);
                 cam.SetVisualsVisible(visualsVisible);
                 cameras.Add(cam);
             }
@@ -205,7 +209,7 @@ namespace VRDirector
         public void SetInteractive(bool on)
         {
             if (!on) CancelHeld();
-            foreach (var c in cameras) c.SetGrabbable(on);
+            foreach (var c in cameras) if (c != null) c.SetInteractive(on);
             enabled = on;
         }
 
@@ -217,13 +221,45 @@ namespace VRDirector
                 FollowHand(snap: false);
                 if (right != null && right.PinchStarted) Place();
             }
+#if UNITY_EDITOR
+            UpdateEditorPreciseShortcut();
+#endif
             DrawPath();
         }
+
+#if UNITY_EDITOR
+        void UpdateEditorPreciseShortcut()
+        {
+            if ((right != null && right.IsTracked) || !visualsVisible || cameras.Count == 0) return;
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb == null || !kb.pKey.wasPressedThisFrame) return;
+            if (CameraPreciseView.ActiveExpanded != null)
+            {
+                CameraPreciseView.ActiveExpanded.SetExpanded(false);
+                return;
+            }
+            var head = origin != null && origin.Camera != null ? origin.Camera.transform : null;
+            PathCamera best = cameras[^1];
+            if (head != null)
+            {
+                float bestDist = float.MaxValue;
+                foreach (var c in cameras)
+                {
+                    if (c == null || c.PreciseView == null) continue;
+                    float d = Vector3.Distance(head.position, c.transform.position);
+                    if (d < bestDist) { bestDist = d; best = c; }
+                }
+            }
+            best?.PreciseView?.SetExpanded(true);
+        }
+#endif
 
         void Place()
         {
             held.SetPreview(false);
             held.SetGrabbable(true);
+            held.EnablePreciseControls(transform, preciseToggleButtonPrefab, preciseSliderPrefab, bodyMaterial, screenMaterial, font);
+            held.SetVisualsVisible(visualsVisible);
             cameras.Add(held);
             held = null;
             // The pinch that placed the camera already started blocked, so it will not

@@ -26,7 +26,8 @@ namespace VRDirector
             "<b>Menu</b>  turn your LEFT palm toward you, press with your RIGHT index\n\n" +
             "<b>New camera</b>  appears in your right hand, its view on its back:\n" +
             "      aim, then pinch to place it (numbered 1, 2, 3...)\n" +
-            "<b>Edit a camera</b>  pinch it, move or rotate your hand\n" +
+            "<b>Edit a camera</b>  pinch it, move or rotate your hand (or press its <b>Precise</b>\n" +
+            "      button for live view + X/Y/Z and Yaw/Pitch/Roll sliders)\n" +
             "<b>Undo / Clear all</b>  remove the last / all cameras\n" +
             "<b>Save</b>  keep the cameras for next time\n" +
             "<b>Speed</b>  Slow / Medium / Fast along the path\n" +

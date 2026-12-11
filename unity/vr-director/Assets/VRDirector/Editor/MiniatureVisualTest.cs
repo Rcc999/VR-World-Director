@@ -456,6 +456,128 @@ namespace VRDirector.Editor
             Debug.Log($"[VR Director] Captured 3 arch close-up candidates to {ArtifactDir}");
         }
 
+        /// <summary>
+        /// Refreshes all scenes and renders visual verification screenshots of the high-contrast
+        /// black-outlined cameras and per-camera Precise View HUD (against white indoor walls,
+        /// outdoor sunlit ruins, and Miniature Mode).
+        /// </summary>
+        public static void CaptureCameraPreciseViewTests()
+        {
+            CameraToolsBuilder.RefreshAllViewerScenes();
+
+            // 1) White-wall indoor room (Puffin-IndoorMesh): collapsed contrast + expanded Precise View with Roll.
+            {
+                EditorSceneManager.OpenScene("Assets/Scenes/Puffin/Puffin-IndoorMesh.unity", OpenSceneMode.Single);
+                var origin = Object.FindFirstObjectByType<XROrigin>(FindObjectsInactive.Include);
+                var camTool = Object.FindFirstObjectByType<CameraPathTool>(FindObjectsInactive.Include);
+                var mini = Object.FindFirstObjectByType<MiniatureModeTool>(FindObjectsInactive.Include);
+                if (origin == null || origin.Camera == null || camTool == null) return;
+
+                foreach (var name in new[] { "Help Panel", "Shots Panel", "Worlds Panel", "World Panel", "Rename Keyboard", "Camera Menu (left palm)" })
+                {
+                    var go = GameObject.Find(name);
+                    if (go != null) go.SetActive(false);
+                }
+
+                origin.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var cam = origin.Camera;
+                var offset = (origin.CameraFloorOffsetObject != null && origin.CameraFloorOffsetObject != origin.gameObject)
+                    ? origin.CameraFloorOffsetObject.transform
+                    : cam.transform;
+                offset.localPosition = new Vector3(0f, 1.55f, 0f);
+                if (offset != cam.transform) cam.transform.localPosition = Vector3.zero;
+                cam.transform.localRotation = Quaternion.Euler(2f, 0f, 0f);
+                cam.fieldOfView = 58f;
+
+                var c1 = camTool.AddCameraAt(new Vector3(-0.62f, 1.52f, 1.45f), Quaternion.Euler(2f, 16f, 0f), grabbable: false);
+                var c2 = camTool.AddCameraAt(new Vector3( 0.00f, 1.48f, 1.18f), Quaternion.Euler(2f, -4f, 0f), grabbable: false);
+                var c3 = camTool.AddCameraAt(new Vector3( 0.62f, 1.54f, 1.48f), Quaternion.Euler(2f, -22f, 0f), grabbable: false);
+
+                // Draw 1:1 path & render previews in EditMode.
+                var pathGo = new GameObject("Test Path");
+                var lr = pathGo.AddComponent<LineRenderer>();
+                lr.useWorldSpace = true;
+                lr.widthMultiplier = 0.010f;
+                lr.sharedMaterial = camTool.lineMaterial;
+                var pts = new System.Collections.Generic.List<Vector3> { c1.transform.position, c2.transform.position, c3.transform.position };
+                lr.positionCount = 41;
+                for (int i = 0; i < 41; i++) lr.SetPosition(i, CameraPathTool.CatmullRom(pts, i / 20f));
+
+                foreach (var c in camTool.Cameras)
+                {
+                    c.RenderPreviewNow(cam.transform);
+                    c.PreciseView?.SyncOrientationNow(cam.transform);
+                }
+                CaptureCamera(cam, Path.Combine(ArtifactDir, "camera_contrast_white_wall.png"), 1920, 1080);
+
+                // Toggle Precise View ON for Camera #1 then Camera #2 to verify single-open-at-a-time.
+                c1.PreciseView.SetExpanded(true, cam.transform);
+                c2.PreciseView.SetExpanded(true, cam.transform);
+                if (c1.PreciseView.IsExpanded || !c2.PreciseView.IsExpanded)
+                    throw new Exception("Single-open PreciseView enforcement failed!");
+
+                // Hide c1/c3 for an uncluttered close-up of c2's expanded Precise View HUD, and apply real offsets + roll!
+                c1.SetVisualsVisible(false);
+                c3.SetVisualsVisible(false);
+                lr.enabled = false;
+
+                c2.PreciseView.SetOffsets(x: 0.14f, y: 0.06f, z: -0.08f, yawDeg: 14.0f, pitchDeg: -5.0f, rollDeg: 12.5f);
+                float actualRoll = PathCamera.RollDegrees(c2.transform.rotation);
+                if (Mathf.Abs(actualRoll - 12.5f) > 0.3f)
+                    throw new Exception($"Roll slider did not persist on PathCamera: expected ~12.5 deg, got {actualRoll:F2} deg");
+
+                c2.RenderPreviewNow(cam.transform);
+                CaptureCamera(cam, Path.Combine(ArtifactDir, "camera_precise_view_white_wall.png"), 1920, 1080);
+
+                // Also verify high-contrast cameras inside Miniature Mode.
+                c2.PreciseView.SetExpanded(false, cam.transform);
+                c1.SetVisualsVisible(true);
+                c3.SetVisualsVisible(true);
+                cam.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+                cam.fieldOfView = 68f;
+                if (mini != null)
+                {
+                    mini.Enter();
+                    mini.SetZoom(2.1f);
+                    mini.RefreshVisualsNow(previewCameraIndex: 1);
+                    CaptureCamera(cam, Path.Combine(ArtifactDir, "camera_miniature_high_contrast.png"), 1920, 1080);
+                    mini.Exit();
+                }
+            }
+
+            // 2) Outdoor sunlit ruin (Puffin-RuinMesh): verify Precise View HUD contrast outdoors too.
+            {
+                EditorSceneManager.OpenScene("Assets/Scenes/Puffin/Puffin-RuinMesh.unity", OpenSceneMode.Single);
+                var origin = Object.FindFirstObjectByType<XROrigin>(FindObjectsInactive.Include);
+                var camTool = Object.FindFirstObjectByType<CameraPathTool>(FindObjectsInactive.Include);
+                if (origin == null || origin.Camera == null || camTool == null) return;
+
+                foreach (var name in new[] { "Help Panel", "Shots Panel", "Worlds Panel", "World Panel", "Rename Keyboard", "Camera Menu (left palm)" })
+                {
+                    var go = GameObject.Find(name);
+                    if (go != null) go.SetActive(false);
+                }
+
+                origin.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var cam = origin.Camera;
+                var offset = (origin.CameraFloorOffsetObject != null && origin.CameraFloorOffsetObject != origin.gameObject)
+                    ? origin.CameraFloorOffsetObject.transform
+                    : cam.transform;
+                offset.localPosition = new Vector3(0f, 1.55f, 0f);
+                if (offset != cam.transform) cam.transform.localPosition = Vector3.zero;
+                cam.transform.localRotation = Quaternion.Euler(-8f, -5f, 0f);
+                cam.fieldOfView = 56f;
+
+                var c1 = camTool.AddCameraAt(new Vector3(-0.08f, 1.66f, 1.15f), Quaternion.Euler(-6f, -4f, 0f), grabbable: false);
+                c1.PreciseView.SetExpanded(true, cam.transform);
+                c1.PreciseView.SetOffsets(x: -0.10f, y: 0.05f, z: 0.12f, yawDeg: -8.5f, pitchDeg: 4.0f, rollDeg: -10.0f);
+                c1.RenderPreviewNow(cam.transform);
+                CaptureCamera(cam, Path.Combine(ArtifactDir, "camera_precise_view_ruin.png"), 1920, 1080);
+            }
+
+            Debug.Log($"[VR Director] Precise View & high-contrast camera visual tests PASSED! PNGs in {ArtifactDir}");
+        }
+
         [MenuItem("VR Director/Run Miniature Visual Tests")]
         public static void Run()
         {

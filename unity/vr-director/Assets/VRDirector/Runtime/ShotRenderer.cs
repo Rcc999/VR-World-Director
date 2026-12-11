@@ -304,11 +304,14 @@ namespace VRDirector
                 float turn = Quaternion.Angle(keys[s].rotation, keys[s + 1].rotation);
                 float seconds = Mathf.Max(length / MetersPerSecond, turn / DegreesPerSecond, 0.5f);
                 int n = Mathf.Max(1, Mathf.RoundToInt(seconds * fps));
+                bool hasRoll = Mathf.Abs(PathCamera.RollDegrees(keys[s].rotation)) > 0.25f
+                            || Mathf.Abs(PathCamera.RollDegrees(keys[s + 1].rotation)) > 0.25f;
                 for (int k = 0; k < n; k++)
                 {
                     float u = ArcLengthToU(cum, length * k / n);
+                    Quaternion q = Quaternion.Slerp(keys[s].rotation, keys[s + 1].rotation, u);
                     result.Add(new Pose(CameraPathTool.CatmullRom(pts, s + u),
-                                        PathCamera.Level(Quaternion.Slerp(keys[s].rotation, keys[s + 1].rotation, u))));
+                                        hasRoll ? q : PathCamera.Level(q)));
                 }
             }
             result.Add(keys[^1]);
