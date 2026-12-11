@@ -54,8 +54,6 @@ namespace VRDirector
         public float fallGravity = 12f;
         [Tooltip("Terminal fall speed cap (m/s) for VR comfort.")]
         public float maxFallSpeed = 14f;
-        [Tooltip("Height above ground (y = SpawnY) where Fall lands so you stay clear of uneven terrain (m).")]
-        public float fallLandingHeight = 1.0f;
         [Tooltip("Maximum subtle downward touchdown cushion on landing (m).")]
         public float landingDipMax = 0.06f;
 
@@ -63,10 +61,9 @@ namespace VRDirector
         public bool IsJumping { get; private set; }
         public bool IsFalling { get; private set; }
         public bool IsMoving => motion != null;
-        public bool IsAboveGround => origin != null && origin.transform.position.y > FallTargetY + 0.05f;
+        public bool IsAboveGround => origin != null && origin.transform.position.y > GroundY + 0.05f;
 
         float GroundY => locomotion != null ? locomotion.SpawnY : initialY;
-        float FallTargetY => GroundY + Mathf.Max(0f, fallLandingHeight);
 
         HandInput right;
         List<XRBaseInteractor> rightInteractors;
@@ -357,7 +354,7 @@ namespace VRDirector
             AcquireFlightBlock();
 
             Vector3 startOrigin = origin.transform.position;
-            float targetY = FallTargetY;
+            float targetY = GroundY;
             Vector3 groundOrigin = new Vector3(startOrigin.x, targetY, startOrigin.z);
 
             // Brief playful weightless beat before gravity pulls you down.
