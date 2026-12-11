@@ -91,6 +91,43 @@ namespace VRDirector.Editor
             EnableWorldScenes();
         }
 
+        const string ExternalClouds = "Assets/PointClouds/External";
+
+        /// <summary>
+        /// Point clouds made from ready-made splats (server/splat_points/splat_to_points.py without
+        /// --colmap, e.g. Atlas): every Assets/PointClouds/External/&lt;Name&gt;.ply → scene
+        /// Scenes/External/&lt;Name&gt;.unity, added to the build (Worlds menu) without touching the
+        /// other worlds in it. Clouds are already in Unity's frame (floor y = 0, spawn x = z = 0).
+        /// </summary>
+        [MenuItem("VR Director/Build External Point Cloud Worlds")]
+        public static void BuildExternalClouds()
+        {
+            var clouds = Directory.Exists(ExternalClouds)
+                ? Directory.GetFiles(ExternalClouds, "*.ply").OrderBy(p => p).Select(p => p.Replace('\\', '/')).ToArray()
+                : new string[0];
+            if (clouds.Length == 0)
+            {
+                EditorUtility.DisplayDialog("VR Director", $"No .ply in {ExternalClouds}.", "OK");
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            Directory.CreateDirectory(SplatSceneBuilder.ExternalScenes);
+            foreach (string cloudPath in clouds)
+            {
+                var cloud = AssetDatabase.LoadAssetAtPath<GameObject>(cloudPath);
+                if (cloud == null) { Debug.LogError($"[VR Director] Could not load {cloudPath}"); continue; }
+                var scene = OpenViewerTemplate();
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(cloud, scene);
+                instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                CameraToolsBuilder.MarkAsScene(instance);
+                CameraToolsBuilder.BakeMiniatureBounds(scene);
+                string path = $"{SplatSceneBuilder.ExternalScenes}/{Path.GetFileNameWithoutExtension(cloudPath)}.unity";
+                EditorSceneManager.SaveScene(scene, path);
+                SplatSceneBuilder.AddToBuild(path);
+                Debug.Log($"[VR Director] {path} built with {cloudPath}.");
+            }
+        }
+
         /// <summary>
         /// The build = every world, the 3DGS room first (it opens at start), then the
         /// Puffin scenes, then the world state scenes (Scenes/WorldStates/); everything
@@ -102,6 +139,8 @@ namespace VRDirector.Editor
             if (File.Exists(SplatScene)) worlds.Add(SplatScene);
             if (Directory.Exists(PuffinScenes))
                 worlds.AddRange(Directory.GetFiles(PuffinScenes, "*.unity").OrderBy(p => p).Select(p => p.Replace('\\', '/')));
+            if (Directory.Exists(SplatSceneBuilder.ExternalScenes))
+                worlds.AddRange(Directory.GetFiles(SplatSceneBuilder.ExternalScenes, "*.unity").OrderBy(p => p).Select(p => p.Replace('\\', '/')));
             if (Directory.Exists(WorldState.ScenesFolder))
                 worlds.AddRange(Directory.GetFiles(WorldState.ScenesFolder, "*.unity").OrderBy(p => p).Select(p => p.Replace('\\', '/')));
             EditorBuildSettings.scenes = worlds.Select(p => new EditorBuildSettingsScene(p, true))

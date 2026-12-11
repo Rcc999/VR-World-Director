@@ -61,6 +61,8 @@ half4 frag (v2f i) : SV_Target
         col = _GaussianSplatRT.SampleLevel(sampler_LinearClamp, uv, 0);
     #endif
 
+    if (col.a <= 1e-5)
+        return half4(0, 0, 0, 0);
     return float4(GammaToLinearSpace(col.rgb / col.a), col.a);
 }
 ENDCG

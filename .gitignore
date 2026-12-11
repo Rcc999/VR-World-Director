@@ -48,3 +48,10 @@ unity/vr-director/Assets/Scenes/Puffin/*
 # Mesh worlds are in git (LFS) except the 4x-texture duplicate
 unity/vr-director/Assets/Meshes/Puffin/PlazaMeshHD/
 unity/vr-director/Assets/Meshes/Puffin/PlazaMeshHD.meta
+# Ready-made splats (e.g. Atlas), regenerable with server/splat_gaussians/external_splat.py
+unity/vr-director/Assets/GaussianAssets/External/
+unity/vr-director/Assets/GaussianAssets/External.meta
+unity/vr-director/Assets/Scenes/External/
+unity/vr-director/Assets/PointClouds/External/
+unity/vr-director/Assets/PointClouds/External.meta
+unity/vr-director/Assets/Scenes/External.meta

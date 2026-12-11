@@ -37,11 +37,22 @@ namespace GaussianSplatting.Runtime
                 internal TextureHandle GaussianSplatRT;
                 internal bool IsStereo;
                 internal bool IsScaled;
-                internal bool HasOverlaySplats;
+                internal bool IsOverlayPass;
             }
 
-            static void RenderAndCompositeBatch(CommandBuffer commandBuffer, PassData data)
+            readonly bool m_IsOverlayPass;
+
+            public GSRenderPass(bool isOverlayPass)
             {
+                m_IsOverlayPass = isOverlayPass;
+            }
+
+            static void RenderAndCompositeBatch(CommandBuffer commandBuffer, PassData data, bool clearColorBeforeComposite)
+            {
+                Color bg = data.CameraData.camera.backgroundColor;
+                if (QualitySettings.activeColorSpace == ColorSpace.Linear)
+                    bg = bg.linear;
+
                 if (data.IsStereo)
                 {
                     // Sort once, render twice — sorting uses center eye matrix so per-eye sort
@@ -66,10 +77,14 @@ namespace GaussianSplatting.Runtime
                     matComposite.SetTexture(s_gaussianSplatRT, data.GaussianSplatRT);
 
                     commandBuffer.SetRenderTarget(data.SourceTexture, 0, CubemapFace.Unknown, 0);
+                    if (clearColorBeforeComposite)
+                        commandBuffer.ClearRenderTarget(false, true, bg);
                     commandBuffer.SetGlobalInt("_CustomStereoEyeIndex", 0); // emulate left
                     commandBuffer.DrawProcedural(Matrix4x4.identity, matComposite, 0, MeshTopology.Triangles, 3, 1);
 
                     commandBuffer.SetRenderTarget(data.SourceTexture, 0, CubemapFace.Unknown, 1);
+                    if (clearColorBeforeComposite)
+                        commandBuffer.ClearRenderTarget(false, true, bg);
                     commandBuffer.SetGlobalInt("_CustomStereoEyeIndex", 1); // emulate right
                     commandBuffer.DrawProcedural(Matrix4x4.identity, matComposite, 0, MeshTopology.Triangles, 3, 1);
                     commandBuffer.EndSample(GaussianSplatRenderSystem.s_ProfCompose);
@@ -78,7 +93,7 @@ namespace GaussianSplatting.Runtime
                 {
                     // Single-eye rendering
                     commandBuffer.SetGlobalTexture(s_gaussianSplatRT, data.GaussianSplatRT);
-                    if (data.IsScaled)
+                    if (data.IsScaled || !data.IsOverlayPass)
                         CoreUtils.SetRenderTarget(commandBuffer, data.GaussianSplatRT, ClearFlag.Color, Color.clear);
                     else
                         CoreUtils.SetRenderTarget(commandBuffer, data.GaussianSplatRT, data.SourceDepth, ClearFlag.Color, Color.clear);
@@ -87,6 +102,11 @@ namespace GaussianSplatting.Runtime
                         return;
 
                     commandBuffer.BeginSample(GaussianSplatRenderSystem.s_ProfCompose);
+                    if (clearColorBeforeComposite)
+                    {
+                        commandBuffer.SetRenderTarget(data.SourceTexture);
+                        commandBuffer.ClearRenderTarget(false, true, bg);
+                    }
                     Blitter.BlitCameraTexture(commandBuffer, data.GaussianSplatRT, data.SourceTexture, matComposite, 0);
                     commandBuffer.EndSample(GaussianSplatRenderSystem.s_ProfCompose);
                 }
@@ -114,7 +134,9 @@ namespace GaussianSplatting.Runtime
                 var gsRenderer = Object.FindAnyObjectByType<GaussianSplatRenderer>();
                 rtDesc.graphicsFormat = gsRenderer != null ? gsRenderer.renderTargetFormat : GraphicsFormat.R16G16B16A16_SFloat;
 
-                float renderScale = gsRenderer != null ? gsRenderer.m_RenderScale : 1.0f;
+                // Only downsample the large stereo XR eye buffers; keep small preview RTs and
+                // offline 720p shot renders at full 1.0 resolution for crisp viewfinders/videos.
+                float renderScale = isStereo && gsRenderer != null ? gsRenderer.m_RenderScale : 1.0f;
                 if (renderScale < 1.0f)
                 {
                     rtDesc.width = Mathf.Max(1, Mathf.RoundToInt(rtDesc.width * renderScale));
@@ -123,7 +145,6 @@ namespace GaussianSplatting.Runtime
 
                 // Create render texture
                 var gaussianSplatRT = UniversalRenderer.CreateRenderGraphTexture(renderGraph, rtDesc, GaussianSplatRTName, true);
-                bool hasOverlay = GaussianSplatRenderSystem.instance.HasOverlaySplatsForCamera(cameraData.camera);
 
                 passData.CameraData = cameraData;
                 passData.SourceTexture = resourceData.activeColorTexture;
@@ -131,10 +152,11 @@ namespace GaussianSplatting.Runtime
                 passData.GaussianSplatRT = gaussianSplatRT;
                 passData.IsStereo = isStereo;
                 passData.IsScaled = renderScale < 1.0f;
-                passData.HasOverlaySplats = hasOverlay;
+                passData.IsOverlayPass = m_IsOverlayPass;
 
                 builder.UseTexture(resourceData.activeColorTexture, AccessFlags.ReadWrite);
-                builder.UseTexture(resourceData.activeDepthTexture, hasOverlay ? AccessFlags.ReadWrite : AccessFlags.Read);
+                if (m_IsOverlayPass)
+                    builder.UseTexture(resourceData.activeDepthTexture, AccessFlags.ReadWrite);
                 builder.UseTexture(gaussianSplatRT, AccessFlags.ReadWrite);
                 builder.AllowPassCulling(false);
                 builder.SetRenderFunc(static (PassData data, UnsafeGraphContext context) =>
@@ -145,18 +167,17 @@ namespace GaussianSplatting.Runtime
                     var system = GaussianSplatRenderSystem.instance;
                     var cam = data.CameraData.camera;
 
-                    if (!data.HasOverlaySplats)
+                    if (!data.IsOverlayPass)
                     {
-                        if (system.GatherSplatsForCamera(cam))
-                            RenderAndCompositeBatch(commandBuffer, data);
+                        // VR Director patch: render 1:1 scene splats BEFORE opaques so cameras,
+                        // outlines, hands, path lines, and opaque MRTK menu backplates always
+                        // render cleanly on top of the splats in stereo VR (no depth-less overwrite).
+                        if (system.GatherSplatsForCamera(cam, int.MinValue, 0))
+                            RenderAndCompositeBatch(commandBuffer, data, clearColorBeforeComposite: true);
                         return;
                     }
 
-                    // VR Director patch: two-stage rendering when a miniature Gaussian splat is active.
-                    // Stage 1: 1:1 scene splats (m_RenderOrder <= 0).
-                    if (system.GatherSplatsForCamera(cam, int.MinValue, 0))
-                        RenderAndCompositeBatch(commandBuffer, data);
-
+                    // VR Director patch: miniature overlay pass (BeforeRenderingTransparents).
                     // Stage 2: black diorama backdrop occluding the 1:1 splat inside the diorama box.
                     var backdropMesh = GaussianSplatRenderer.s_OverlayBackdropMesh;
                     var backdropTr = GaussianSplatRenderer.s_OverlayBackdropTransform;
@@ -169,17 +190,25 @@ namespace GaussianSplatting.Runtime
 
                     // Stage 3: miniature overlay splats (m_RenderOrder > 0) composited inside the black box.
                     if (system.GatherSplatsForCamera(cam, 1, int.MaxValue))
-                        RenderAndCompositeBatch(commandBuffer, data);
+                        RenderAndCompositeBatch(commandBuffer, data, clearColorBeforeComposite: false);
                 });
             }
         }
 
-        GSRenderPass m_Pass;
-        bool m_HasCamera;
+        GSRenderPass m_BasePass;
+        GSRenderPass m_OverlayPass;
+        bool m_HasBaseSplats;
+        bool m_HasOverlaySplats;
 
         public override void Create()
         {
-            m_Pass = new GSRenderPass
+            // 1:1 scene splats render before opaques so cameras & menus are never painted over in stereo VR.
+            m_BasePass = new GSRenderPass(isOverlayPass: false)
+            {
+                renderPassEvent = RenderPassEvent.BeforeRenderingOpaques
+            };
+            // Miniature diorama backdrop + overlay splats render after opaques and before transparents.
+            m_OverlayPass = new GSRenderPass(isOverlayPass: true)
             {
                 renderPassEvent = RenderPassEvent.BeforeRenderingTransparents
             };
@@ -187,24 +216,23 @@ namespace GaussianSplatting.Runtime
 
         public override void OnCameraPreCull(ScriptableRenderer renderer, in CameraData cameraData)
         {
-            m_HasCamera = false;
             var system = GaussianSplatRenderSystem.instance;
-            if (!system.GatherSplatsForCamera(cameraData.camera))
-                return;
-
-            m_HasCamera = true;
+            m_HasBaseSplats = system.GatherSplatsForCamera(cameraData.camera, int.MinValue, 0);
+            m_HasOverlaySplats = system.HasOverlaySplatsForCamera(cameraData.camera);
         }
 
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
-            if (!m_HasCamera)
-                return;
-            renderer.EnqueuePass(m_Pass);
+            if (m_HasBaseSplats)
+                renderer.EnqueuePass(m_BasePass);
+            if (m_HasOverlaySplats)
+                renderer.EnqueuePass(m_OverlayPass);
         }
 
         protected override void Dispose(bool disposing)
         {
-            m_Pass = null;
+            m_BasePass = null;
+            m_OverlayPass = null;
         }
     }
 }

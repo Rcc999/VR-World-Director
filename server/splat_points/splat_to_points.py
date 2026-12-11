@@ -9,16 +9,24 @@ Unity viewer, leveled and scaled using the COLMAP cameras.
 - Frame: leveled, metric, spawn at x=z=0 in the middle of the capture path
   (see common/splats.py). Put the XR rig at the origin.
 
+Without --colmap, the splat is taken as already metric with y up and the
+floor at y = 0 (e.g. exported by Atlas) and placed like external_splat.py
+does (z mirrored, centered, long axis on +z).
+
 Usage:
     python -m splat_points.splat_to_points outputs/room_splat/splat_15000.ply \
         --colmap outputs/room_splat/sparse/0 --out outputs/room_splat/scene_unity.ply
+    python -m splat_points.splat_to_points ~/Downloads/splats-1.ply --radius 10 --max_y 3.2 \
+        --max_points 2000000 --out ../unity/vr-director/Assets/PointClouds/External/AtlasPoints.ply
 """
 import argparse
+import os
 
 import numpy as np
 
 from common.pointcloud import write_ply
 from common.splats import capture_frame, quat_to_rot, read_gaussian_ply
+from splat_gaussians.external_splat import external_frame
 
 SH_C0 = 0.28209479177387814
 
@@ -49,7 +57,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('splat_ply')
-    p.add_argument('--colmap', required=True, help='COLMAP model dir (sparse/0)')
+    p.add_argument('--colmap', help='COLMAP model dir (sparse/0); without it, see the docstring')
     p.add_argument('--out', required=True)
     p.add_argument('--camera_height', type=float, default=1.45,
                    help='median capture height above the floor, in meters')
@@ -62,6 +70,11 @@ def main():
                    help='smallest point diameter (m); raise it if the cloud shows gaps')
     p.add_argument('--max_size', type=float, default=0.04,
                    help='largest point diameter (m); big blurry splats are capped to this')
+    p.add_argument('--max_y', type=float, default=8.0, help='drop points above this height (m)')
+    p.add_argument('--center', type=float, nargs=2, metavar=('X', 'Z'),
+                   help='no --colmap: spawn point in the file\'s x, z (default: median)')
+    p.add_argument('--no_mirror', action='store_true', help='no --colmap: file is already left-handed')
+    p.add_argument('--no_align', action='store_true', help='no --colmap: keep the file\'s yaw')
     args = p.parse_args()
     rng = np.random.default_rng(0)
 
@@ -77,7 +90,12 @@ def main():
     means, colors, scales, quats = means[keep], colors[keep], scales[keep], quats[keep]
 
     # --- COLMAP world -> Unity viewer frame ----------------------------------
-    A, b, scale, cams = capture_frame(means, args.colmap, args.camera_height)
+    if args.colmap:
+        A, b, scale, cams = capture_frame(means, args.colmap, args.camera_height)
+    else:
+        R, M, b, info = external_frame(means, args.center, not args.no_mirror, not args.no_align)
+        A, scale, cams = R @ M, 1.0, None
+        print(info)
     pts = means @ A.T + b
 
     # Fill large splats (target 1 cm spacing), then drop far floaters and
@@ -92,16 +110,18 @@ def main():
                         args.min_size, args.max_size)
 
     horiz = np.linalg.norm(all_pts[:, [0, 2]], axis=1)
-    inside = (horiz < args.radius) & (all_pts[:, 1] > -0.5) & (all_pts[:, 1] < 8)
+    inside = (horiz < args.radius) & (all_pts[:, 1] > -0.5) & (all_pts[:, 1] < args.max_y)
     all_pts, all_cols, all_sizes = all_pts[inside], all_cols[inside], all_sizes[inside]
     if len(all_pts) > args.max_points:
         sel = rng.choice(len(all_pts), args.max_points, replace=False)
         all_pts, all_cols, all_sizes = all_pts[sel], all_cols[sel], all_sizes[sel]
 
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     write_ply(args.out, all_pts, all_cols, all_sizes)
-    print(f"scale x{scale:.3f} | cameras at {np.percentile(cams[:, 1], [5, 50, 95]).round(2)} m | "
-          f"cameras span {np.diff(np.percentile(cams[:, [0, 2]], [5, 95], axis=0), axis=0)[0].round(2)} m (p5-p95) | "
-          f"point size p5/50/95 {np.percentile(all_sizes, [5, 50, 95]).round(3)} m | "
+    if cams is not None:
+        print(f"scale x{scale:.3f} | cameras at {np.percentile(cams[:, 1], [5, 50, 95]).round(2)} m | "
+              f"cameras span {np.diff(np.percentile(cams[:, [0, 2]], [5, 95], axis=0), axis=0)[0].round(2)} m (p5-p95)")
+    print(f"point size p5/50/95 {np.percentile(all_sizes, [5, 50, 95]).round(3)} m | "
           f"{len(pts)} centers + {len(extra)} fill -> {len(all_pts)} points -> {args.out}")
 
 

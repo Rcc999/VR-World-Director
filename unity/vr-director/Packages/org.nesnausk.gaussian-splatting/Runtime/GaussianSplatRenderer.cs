@@ -200,9 +200,16 @@ namespace GaussianSplatting.Runtime
                 mpb.SetFloat(GaussianSplatRenderer.Props.SplatOpacityScale, gs.m_OpacityScale);
                 mpb.SetFloat(GaussianSplatRenderer.Props.SplatSize, gs.m_PointDisplaySize);
                 mpb.SetFloat(GaussianSplatRenderer.Props.QuadExtent, gs.m_QuadExtent);
+                // VR Director patch: match CalcViewData's screenPar so non-stereo cameras
+                // (PathCamera preview RT, ShotRenderer) divide by their own pixel size instead
+                // of the XR eye-texture size (which otherwise shrinks splats into point-cloud dots).
+                bool isStereoCam = XRSettings.enabled && cam.stereoEnabled &&
+                                   (XRSettings.stereoRenderingMode == XRSettings.StereoRenderingMode.SinglePassInstanced ||
+                                    XRSettings.stereoRenderingMode == XRSettings.StereoRenderingMode.SinglePassMultiview) &&
+                                   !Application.isEditor;
                 int eyeW = XRSettings.eyeTextureWidth, eyeH = XRSettings.eyeTextureHeight;
-                float fullW = eyeW != 0 ? eyeW : cam.pixelWidth;
-                float fullH = eyeH != 0 ? eyeH : cam.pixelHeight;
+                float fullW = isStereoCam && eyeW != 0 ? eyeW : cam.pixelWidth;
+                float fullH = isStereoCam && eyeH != 0 ? eyeH : cam.pixelHeight;
                 mpb.SetVector(GaussianSplatRenderer.Props.SplatScreenParams, new Vector4(fullW, fullH, 0, 0));
                 mpb.SetInteger(GaussianSplatRenderer.Props.SHOrder, gs.m_SHOrder);
                 mpb.SetInteger(GaussianSplatRenderer.Props.SHOnly, gs.m_SHOnly ? 1 : 0);

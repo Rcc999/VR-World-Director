@@ -11,12 +11,14 @@ namespace VRDirector.Editor
 {
     /// <summary>
     /// Imports binary little-endian .ply point clouds (x, y, z + red, green, blue,
-    /// optional per-point diameter `size` in meters)
-    /// as a GameObject with a quad-per-point mesh drawn by VRDirector/PointCloud.
+    /// optional per-point diameter `size` in meters) as a spatially chunked GameObject
+    /// drawn by VRDirector/PointCloud (frustum-culled per XZ cell, UInt16 indices when
+    /// small, and optional 1-triangle equal-area billboards that halve triangle count on
+    /// standalone XR GPUs like Galaxy XR / Adreno 740).
     /// Coordinates are taken as-is: the Python side already writes Unity axes
     /// (y up, left-handed, meters).
     /// </summary>
-    [ScriptedImporter(2, "ply")]
+    [ScriptedImporter(3, "ply")]
     public class PlyImporter : ScriptedImporter
     {
         [Tooltip("Randomly keep at most this many points (0 = keep all). Lower it if the headset drops frames.")]
@@ -31,13 +33,16 @@ namespace VRDirector.Editor
         [Tooltip("Capture camera position in the cloud's coordinates (photo position).")]
         public Vector3 captureOrigin = new Vector3(0f, 1.5f, 0f);
 
+        [Tooltip("Split large clouds into an NxN XZ grid of child meshes so frustum culling skips points behind you (1 = single mesh).")]
+        public int chunkGridSize = 8;
+
+        [Tooltip("Use 1 equal-area triangle per point instead of a 2-triangle quad (halves triangle count & index bandwidth with no discard).")]
+        public bool useSingleTriangle = true;
+
         public override void OnImportAsset(AssetImportContext ctx)
         {
             ReadPly(ctx.assetPath, out var positions, out var colors, out var sizes);
             Subsample(ref positions, ref colors, ref sizes, maxPoints);
-
-            var mesh = BuildQuadMesh(positions, colors, sizes);
-            mesh.name = Path.GetFileNameWithoutExtension(ctx.assetPath);
 
             ctx.DependsOnSourceAsset(ShaderPath);
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPath);
@@ -46,61 +51,152 @@ namespace VRDirector.Editor
                 ctx.LogImportError($"Point cloud shader not found at {ShaderPath}");
                 return;
             }
-            var material = new Material(shader) { name = mesh.name + " (Point Cloud)" };
+
+            string baseName = Path.GetFileNameWithoutExtension(ctx.assetPath);
+            var material = new Material(shader) { name = baseName + " (Point Cloud)" };
             material.SetFloat("_SizeScale", sizeScale);
             material.SetFloat("_SizePerMeter", sizePerMeter);
             material.SetVector("_CaptureOrigin", captureOrigin);
 
-            var go = new GameObject(mesh.name);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            renderer.lightProbeUsage = LightProbeUsage.Off;
-            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
-
+            var go = new GameObject(baseName);
             ctx.AddObjectToAsset("root", go);
-            ctx.AddObjectToAsset("mesh", mesh);
             ctx.AddObjectToAsset("material", material);
+
+            int grid = positions.Length > 16000 ? Mathf.Clamp(chunkGridSize, 1, 16) : 1;
+            if (grid <= 1)
+            {
+                var mesh = BuildPointMesh(positions, colors, sizes, useSingleTriangle);
+                mesh.name = baseName;
+                AttachChunk(go, mesh, material);
+                ctx.AddObjectToAsset("mesh", mesh);
+            }
+            else
+            {
+                BuildSpatialChunks(ctx, go, baseName, positions, colors, sizes, material, grid, useSingleTriangle);
+            }
+
             ctx.SetMainObject(go);
         }
 
         const string ShaderPath = "Assets/VRDirector/Shaders/PointCloud.shader";
 
-        static Mesh BuildQuadMesh(Vector3[] positions, Color32[] colors, float[] sizes)
+        static void AttachChunk(GameObject target, Mesh mesh, Material material)
         {
-            int n = positions.Length;
-            var vertices = new Vector3[n * 4];
-            var vertexColors = new Color32[n * 4];
-            var corners = new Vector3[n * 4]; // xy = corner, z = diameter (0 = shader default)
-            var indices = new int[n * 6];
-            var cornerOffsets = new[]
+            target.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = target.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        }
+
+        static void BuildSpatialChunks(AssetImportContext ctx, GameObject root, string baseName,
+                                       Vector3[] positions, Color32[] colors, float[] sizes,
+                                       Material material, int grid, bool singleTri)
+        {
+            float minX = float.PositiveInfinity, maxX = float.NegativeInfinity;
+            float minZ = float.PositiveInfinity, maxZ = float.NegativeInfinity;
+            for (int i = 0; i < positions.Length; i++)
             {
-                new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1)
-            };
-            for (int i = 0; i < n; i++)
+                float x = positions[i].x, z = positions[i].z;
+                if (x < minX) minX = x; if (x > maxX) maxX = x;
+                if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+            }
+            float spanX = Mathf.Max(maxX - minX, 1e-4f);
+            float spanZ = Mathf.Max(maxZ - minZ, 1e-4f);
+            int cellCount = grid * grid;
+            var buckets = new List<int>[cellCount];
+            for (int i = 0; i < positions.Length; i++)
             {
-                int v = i * 4;
-                for (int k = 0; k < 4; k++)
-                {
-                    vertices[v + k] = positions[i];
-                    vertexColors[v + k] = colors[i];
-                    corners[v + k] = new Vector3(cornerOffsets[k].x, cornerOffsets[k].y, sizes[i]);
-                }
-                int t = i * 6;
-                indices[t] = v; indices[t + 1] = v + 1; indices[t + 2] = v + 2;
-                indices[t + 3] = v; indices[t + 4] = v + 2; indices[t + 5] = v + 3;
+                int cx = Mathf.Clamp((int)((positions[i].x - minX) / spanX * grid), 0, grid - 1);
+                int cz = Mathf.Clamp((int)((positions[i].z - minZ) / spanZ * grid), 0, grid - 1);
+                int id = cz * grid + cx;
+                (buckets[id] ??= new List<int>()).Add(i);
             }
 
-            var mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
+            for (int id = 0; id < cellCount; id++)
+            {
+                var list = buckets[id];
+                if (list == null || list.Count == 0) continue;
+                int n = list.Count;
+                var cp = new Vector3[n];
+                var cc = new Color32[n];
+                var cs = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    int src = list[i];
+                    cp[i] = positions[src];
+                    cc[i] = colors[src];
+                    cs[i] = sizes[src];
+                }
+                int cx = id % grid, cz = id / grid;
+                string chunkName = $"{baseName}_c{cx}_{cz}";
+                var mesh = BuildPointMesh(cp, cc, cs, singleTri);
+                mesh.name = chunkName;
+                var child = new GameObject(chunkName);
+                child.transform.SetParent(root.transform, false);
+                AttachChunk(child, mesh, material);
+                ctx.AddObjectToAsset($"mesh_{cx}_{cz}", mesh);
+            }
+        }
+
+        // Equal-area equilateral triangle matching a 2x2 square (area = 4 in halfSize^2 units):
+        // circumradius R = sqrt(16 / (3*sqrt(3))) ≈ 1.7548 -> (0, 1.755), (-1.520, -0.877), (1.520, -0.877).
+        static readonly Vector2[] TriOffsets =
+        {
+            new(0f, 1.7548f), new(-1.5197f, -0.8774f), new(1.5197f, -0.8774f)
+        };
+        static readonly Vector2[] QuadOffsets =
+        {
+            new(-1f, -1f), new(1f, -1f), new(1f, 1f), new(-1f, 1f)
+        };
+
+        static Mesh BuildPointMesh(Vector3[] positions, Color32[] colors, float[] sizes, bool singleTri)
+        {
+            int n = positions.Length;
+            int vertsPerPoint = singleTri ? 3 : 4;
+            int idxPerPoint = singleTri ? 3 : 6;
+            var offsets = singleTri ? TriOffsets : QuadOffsets;
+
+            int vCount = n * vertsPerPoint;
+            var vertices = new Vector3[vCount];
+            var vertexColors = new Color32[vCount];
+            var corners = new Vector3[vCount]; // xy = corner, z = diameter (0 = shader default)
+            var indices = new int[n * idxPerPoint];
+
+            for (int i = 0; i < n; i++)
+            {
+                int v = i * vertsPerPoint;
+                Vector3 pos = positions[i];
+                Color32 col = colors[i];
+                float sz = sizes[i];
+                for (int k = 0; k < vertsPerPoint; k++)
+                {
+                    vertices[v + k] = pos;
+                    vertexColors[v + k] = col;
+                    corners[v + k] = new Vector3(offsets[k].x, offsets[k].y, sz);
+                }
+                int t = i * idxPerPoint;
+                if (singleTri)
+                {
+                    indices[t] = v; indices[t + 1] = v + 1; indices[t + 2] = v + 2;
+                }
+                else
+                {
+                    indices[t] = v; indices[t + 1] = v + 1; indices[t + 2] = v + 2;
+                    indices[t + 3] = v; indices[t + 4] = v + 2; indices[t + 5] = v + 3;
+                }
+            }
+
+            var mesh = new Mesh { indexFormat = vCount <= 65535 ? IndexFormat.UInt16 : IndexFormat.UInt32 };
             mesh.SetVertices(vertices);
             mesh.SetColors(vertexColors);
             mesh.SetUVs(0, corners);
             mesh.SetIndices(indices, MeshTopology.Triangles, 0, calculateBounds: false);
             var bounds = new Bounds(positions.Length > 0 ? positions[0] : Vector3.zero, Vector3.zero);
-            foreach (var p in positions) bounds.Encapsulate(p);
-            bounds.Expand(0.2f); // room for the quads' extent
+            for (int i = 0; i < positions.Length; i++) bounds.Encapsulate(positions[i]);
+            bounds.Expand(0.15f); // room for the billboards' extent
             mesh.bounds = bounds;
             mesh.UploadMeshData(markNoLongerReadable: true);
             return mesh;

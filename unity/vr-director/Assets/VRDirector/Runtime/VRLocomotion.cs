@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.XR;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace VRDirector
@@ -69,6 +70,20 @@ namespace VRDirector
             reset = new InputAction("Reset", InputActionType.Button);
             reset.AddBinding("<XRController>{RightHand}/{SecondaryButton}");
             reset.AddBinding("<XRController>{LeftHand}/{SecondaryButton}");
+        }
+
+        void Start()
+        {
+#if UNITY_6000_0_OR_NEWER && !UNITY_EDITOR
+            var displays = new List<XRDisplaySubsystem>();
+            SubsystemManager.GetSubsystems(displays);
+            foreach (var d in displays)
+            {
+                if (!d.running) continue;
+                d.foveatedRenderingFlags = XRDisplaySubsystem.FoveatedRenderingFlags.GazeAllowed;
+                d.foveatedRenderingLevel = 0.7f;
+            }
+#endif
         }
 
         void OnEnable()

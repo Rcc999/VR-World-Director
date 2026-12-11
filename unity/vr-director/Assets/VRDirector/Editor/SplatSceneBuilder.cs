@@ -46,33 +46,53 @@ namespace VRDirector.Editor
         /// Assets/GaussianAssets/Puffin → scene Scenes/Puffin/Puffin-&lt;Name&gt;.unity.
         /// </summary>
         [MenuItem("VR Director/Build Puffin Splat Worlds")]
-        public static void BuildPuffinSplats()
+        public static void BuildPuffinSplats() =>
+            BuildSplatFolder(PuffinSplats, PuffinAssets, "server/splat_gaussians/points_to_gaussians.py", true, mediumQuality: false);
+
+        const string ExternalSplats = "../../server/outputs/external_splats";
+        const string ExternalAssets = "Assets/GaussianAssets/External";
+        internal const string ExternalScenes = "Assets/Scenes/External";
+
+        /// <summary>
+        /// Ready-made splats (e.g. from Atlas): every server/outputs/external_splats/&lt;Name&gt;.ply
+        /// (+ .transform.json, from server/splat_gaussians/external_splat.py) → GaussianSplatAsset
+        /// (Medium quality: Norm11 scale, 47.5 dB PSNR) in Assets/GaussianAssets/External → scene
+        /// Scenes/External/&lt;Name&gt;.unity, added to the build (Worlds menu) without touching the
+        /// other worlds in it.
+        /// </summary>
+        [MenuItem("VR Director/Build External Splat Worlds")]
+        public static void BuildExternalSplats() =>
+            BuildSplatFolder(ExternalSplats, ExternalAssets, "server/splat_gaussians/external_splat.py", false, mediumQuality: true);
+
+        static void BuildSplatFolder(string srcFolder, string assetFolder, string script, bool enableAllWorlds, bool mediumQuality)
         {
-            var plys = Directory.Exists(PuffinSplats) ? Directory.GetFiles(PuffinSplats, "*.ply") : new string[0];
+            var plys = Directory.Exists(srcFolder) ? Directory.GetFiles(srcFolder, "*.ply") : new string[0];
             if (plys.Length == 0)
             {
-                EditorUtility.DisplayDialog("VR Director", $"No .ply in {Path.GetFullPath(PuffinSplats)}.\n\n" +
-                    "Run server/splat_gaussians/points_to_gaussians.py first.", "OK");
+                EditorUtility.DisplayDialog("VR Director", $"No .ply in {Path.GetFullPath(srcFolder)}.\n\n" +
+                    $"Run {script} first.", "OK");
                 return;
             }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            Directory.CreateDirectory(PuffinAssets);
+            Directory.CreateDirectory(assetFolder);
             foreach (string ply in plys.OrderBy(p => p))
             {
                 string name = Path.GetFileNameWithoutExtension(ply);
                 string json = Path.ChangeExtension(ply, ".transform.json");
-                if (File.Exists(json)) File.Copy(json, $"{PuffinAssets}/{name}.transform.json", true);
+                if (File.Exists(json)) File.Copy(json, $"{assetFolder}/{name}.transform.json", true);
                 AssetDatabase.Refresh();
-                var asset = GaussianSplatting.Editor.GaussianSplatAssetCreator.CreateLowQuality(Path.GetFullPath(ply), PuffinAssets);
+                var asset = mediumQuality
+                    ? GaussianSplatting.Editor.GaussianSplatAssetCreator.CreateMediumQuality(Path.GetFullPath(ply), assetFolder)
+                    : GaussianSplatting.Editor.GaussianSplatAssetCreator.CreateLowQuality(Path.GetFullPath(ply), assetFolder);
                 if (asset == null) { Debug.LogError($"[VR Director] No asset made from {ply}"); continue; }
-                Build(asset);
+                Build(asset, enableAllWorlds);
             }
         }
 
         [MenuItem("VR Director/Build Gaussian Splat Viewer Scene")]
         public static void Build() => Build(Selection.activeObject as GaussianSplatAsset);
 
-        static void Build(GaussianSplatAsset asset)
+        static void Build(GaussianSplatAsset asset, bool enableAllWorlds = true)
         {
             if (asset == null)
             {
@@ -99,6 +119,15 @@ namespace VRDirector.Editor
 
             var gs = go.AddComponent<GaussianSplatRenderer>();
             gs.m_Asset = asset;
+            // Tuned for Samsung Galaxy XR (Adreno 740, 4K/eye): sharp upscaled splats, SH1 with LOD,
+            // adaptive 2-pass sort, and moderate contribution culling to keep high fidelity + smooth FPS.
+            gs.m_RenderScale = 0.7f;
+            gs.m_SHOrder = 1;
+            gs.m_SHLodEnabled = true;
+            gs.m_ContributionCullThreshold = 0.06f;
+            gs.m_QuadExtent = 2.2f;
+            gs.m_AdaptiveSort = true;
+            gs.m_SortPasses = 2;
             gs.m_ShaderSplats = Load<Shader>("Shaders/RenderGaussianSplats.shader");
             gs.m_ShaderComposite = Load<Shader>("Shaders/GaussianComposite.shader");
             gs.m_ShaderDebugPoints = Load<Shader>("Shaders/GaussianDebugRenderPoints.shader");
@@ -109,7 +138,8 @@ namespace VRDirector.Editor
 
             Directory.CreateDirectory(Path.GetDirectoryName(scenePath));
             EditorSceneManager.SaveScene(scene, scenePath);
-            PointCloudSceneBuilder.EnableWorldScenes(); // room first, then the Puffin worlds
+            if (enableAllWorlds) PointCloudSceneBuilder.EnableWorldScenes(); // room first, then the Puffin worlds
+            else AddToBuild(scenePath);
             Selection.activeGameObject = go;
             Debug.Log($"[VR Director] {scenePath} built with {AssetDatabase.GetAssetPath(asset)} " +
                       $"({asset.splatCount} splats).");
@@ -120,10 +150,24 @@ namespace VRDirector.Editor
         /// Puffin world Scenes/Puffin/Puffin-&lt;name&gt;.unity (replacing its point version,
         /// same scene name so its cameras and shots stay); anything else is the room.
         /// </summary>
-        static string ScenePathFor(GaussianSplatAsset asset) =>
-            AssetDatabase.GetAssetPath(asset).Contains("/Puffin/")
-                ? $"Assets/Scenes/Puffin/Puffin-{asset.name}.unity"
-                : ViewerScene;
+        static string ScenePathFor(GaussianSplatAsset asset)
+        {
+            string path = AssetDatabase.GetAssetPath(asset);
+            if (path.Contains("/Puffin/")) return $"Assets/Scenes/Puffin/Puffin-{asset.name}.unity";
+            if (path.Contains("/External/")) return $"{ExternalScenes}/{asset.name}.unity";
+            return ViewerScene;
+        }
+
+        /// <summary>Enables one scene in the build, right after the worlds already enabled; the rest stays as it is.</summary>
+        internal static void AddToBuild(string scenePath)
+        {
+            var scenes = EditorBuildSettings.scenes.Where(s => s.path != scenePath).ToList();
+            int at = scenes.FindLastIndex(s => s.enabled) + 1;
+            scenes.Insert(at, new EditorBuildSettingsScene(scenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+            AssetDatabase.SaveAssets(); // write ProjectSettings/EditorBuildSettings.asset now
+            Debug.Log($"[VR Director] Added {scenePath} to the build (Worlds menu).");
+        }
 
         static T Load<T>(string relativePath) where T : UnityEngine.Object
         {

@@ -66,8 +66,14 @@ namespace GaussianSplatting.Editor
             window.Show();
         }
 
-        // VR Director patch: create an asset from code (Low quality, like the room), no window.
-        public static GaussianSplatAsset CreateLowQuality(string inputPly, string outputFolder)
+        // VR Director patch: create an asset from code (Low or Medium quality), no window.
+        public static GaussianSplatAsset CreateLowQuality(string inputPly, string outputFolder) =>
+            CreateWithQuality(inputPly, outputFolder, DataQuality.Low);
+
+        public static GaussianSplatAsset CreateMediumQuality(string inputPly, string outputFolder) =>
+            CreateWithQuality(inputPly, outputFolder, DataQuality.Medium);
+
+        static GaussianSplatAsset CreateWithQuality(string inputPly, string outputFolder, DataQuality quality)
         {
             var c = CreateInstance<GaussianSplatAssetCreator>();
             try
@@ -75,7 +81,7 @@ namespace GaussianSplatting.Editor
                 c.m_InputFile = inputPly;
                 c.m_OutputFolder = outputFolder;
                 c.m_ImportCameras = false;
-                c.m_Quality = DataQuality.Low;
+                c.m_Quality = quality;
                 c.ApplyQualityLevel();
                 c.CreateAsset();
                 if (!string.IsNullOrEmpty(c.m_ErrorMessage))
