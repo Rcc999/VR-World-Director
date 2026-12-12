@@ -38,8 +38,9 @@ namespace VRDirector
         GameObject directGroup, moveGroup, worldGroup;
         VRStyledButton tabDirectStyle, tabMoveStyle, tabWorldStyle;
         VRStyledButton newCamStyle, genStyle, undoStyle, speedStyle, saveStyle, shotsStyle, clearStyle;
-        VRStyledButton miniStyle, roofStyle, jumpStyle, fallStyle, resetStyle;
+        VRStyledButton teleportStyle, miniStyle, roofStyle, jumpStyle, fallStyle, resetStyle;
         VRStyledButton worldsStyle, worldStateStyle, helpStyle;
+        PressableButton teleportButton;
         TextMeshPro statusChipText;
 
         float savedAt = -10f;
@@ -60,6 +61,7 @@ namespace VRDirector
             newCamera.OnClicked.AddListener(() =>
             {
                 if (shot != null) shot.DismissNotice();
+                if (locomotion != null) locomotion.CancelTeleportAim();
                 if (jumpTool != null) jumpTool.CancelAim();
                 if (miniatureTool != null && miniatureTool.IsActive)
                 {
@@ -92,6 +94,7 @@ namespace VRDirector
             speed.OnClicked.AddListener(shot.CycleSpeed);
             generate.OnClicked.AddListener(() =>
             {
+                if (locomotion != null) locomotion.CancelTeleportAim();
                 if (jumpTool != null) jumpTool.StopMotion();
                 if (miniatureTool != null && miniatureTool.IsActive) miniatureTool.Exit();
                 CloseAll();
@@ -113,6 +116,7 @@ namespace VRDirector
                 jumpButton.OnClicked.AddListener(() =>
                 {
                     if (miniatureTool != null && miniatureTool.IsActive) return;
+                    if (locomotion != null) locomotion.CancelTeleportAim();
                     if (tool.IsHolding) tool.CancelHeld();
                     jumpTool.ToggleAim();
                 });
@@ -122,6 +126,7 @@ namespace VRDirector
                 fallButton.OnClicked.AddListener(() =>
                 {
                     if (miniatureTool != null && miniatureTool.IsActive) return;
+                    if (locomotion != null) locomotion.CancelTeleportAim();
                     if (tool.IsHolding) tool.CancelHeld();
                     if (!jumpTool.Fall() && !jumpTool.IsMoving) onGroundAt = Time.time;
                 });
@@ -130,6 +135,7 @@ namespace VRDirector
             {
                 miniatureButton.OnClicked.AddListener(() =>
                 {
+                    if (locomotion != null) locomotion.CancelTeleportAim();
                     CloseAll();
                     miniatureTool.Toggle();
                 });
@@ -239,18 +245,39 @@ namespace VRDirector
                 new Vector2(0.148f, 0.034f), VRMenuTheme.ButtonStyle.Danger, font, 0.086f);
 
             // --- Move tab ---
-            miniStyle = PlaceButton(miniatureButton, moveGroup.transform, new Vector3(-0.078f, 0.018f, ButtonZ),
+            var tpGo = Instantiate(btnTemplate, moveGroup.transform);
+            tpGo.name = "Teleport";
+            tpGo.transform.localPosition = new Vector3(-0.078f, 0.018f, ButtonZ);
+            tpGo.transform.localRotation = Quaternion.identity;
+            tpGo.transform.localScale = Vector3.one;
+            SceneLayers.SetLayerRecursively(tpGo, uiLayer);
+            teleportButton = tpGo.GetComponent<PressableButton>();
+            if (teleportButton != null)
+            {
+                teleportButton.OnClicked.RemoveAllListeners();
+                teleportButton.OnClicked.AddListener(() =>
+                {
+                    if (miniatureTool != null && miniatureTool.IsActive) return;
+                    if (jumpTool != null) jumpTool.CancelAim();
+                    if (tool.IsHolding) tool.CancelHeld();
+                    if (locomotion != null) locomotion.ToggleTeleportAim();
+                });
+            }
+            teleportStyle = VRMenuTheme.StyleButton(teleportButton, new Vector2(0.148f, 0.042f),
+                VRMenuTheme.ButtonStyle.PrimaryTeal, font, 0.088f);
+
+            miniStyle = PlaceButton(miniatureButton, moveGroup.transform, new Vector3(0.078f, 0.018f, ButtonZ),
                 new Vector2(0.148f, 0.042f), VRMenuTheme.ButtonStyle.Neutral, font, 0.092f);
-            roofStyle = PlaceButton(roofCutButton, moveGroup.transform, new Vector3(0.078f, 0.018f, ButtonZ),
-                new Vector2(0.148f, 0.042f), VRMenuTheme.ButtonStyle.Neutral, font, 0.088f);
 
             jumpStyle = PlaceButton(jumpButton, moveGroup.transform, new Vector3(-0.078f, -0.028f, ButtonZ),
                 new Vector2(0.148f, 0.040f), VRMenuTheme.ButtonStyle.Neutral, font, 0.090f);
             fallStyle = PlaceButton(fallButton, moveGroup.transform, new Vector3(0.078f, -0.028f, ButtonZ),
                 new Vector2(0.148f, 0.040f), VRMenuTheme.ButtonStyle.Neutral, font, 0.090f);
 
-            resetStyle = PlaceButton(resetPosition, moveGroup.transform, new Vector3(0f, -0.072f, ButtonZ),
-                new Vector2(0.304f, 0.034f), VRMenuTheme.ButtonStyle.Neutral, font, 0.086f);
+            roofStyle = PlaceButton(roofCutButton, moveGroup.transform, new Vector3(-0.078f, -0.072f, ButtonZ),
+                new Vector2(0.148f, 0.034f), VRMenuTheme.ButtonStyle.Neutral, font, 0.086f);
+            resetStyle = PlaceButton(resetPosition, moveGroup.transform, new Vector3(0.078f, -0.072f, ButtonZ),
+                new Vector2(0.148f, 0.034f), VRMenuTheme.ButtonStyle.Neutral, font, 0.086f);
 
             // --- World tab ---
             bool hasWorldState = worldStateButton != null && worldState != null;
@@ -376,6 +403,15 @@ namespace VRDirector
                                 : cachedShotCount > 0 ? $"Shots ({cachedShotCount})" : "Shots");
 
             // Move tab labels & styles.
+            if (teleportButton != null && locomotion != null)
+            {
+                teleportButton.enabled = !miniOn;
+                bool tpAim = locomotion.IsTeleportAiming;
+                teleportStyle?.SetStyle(tpAim ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.PrimaryTeal);
+                SetLabel(teleportButton, tpAim
+                    ? "Cancel teleport"
+                    : "Teleport\n<size=64%>or Left 1–3 pinch</size>");
+            }
             SetLabel(resetPosition, miniOn ? "Reset mini" : "Reset position");
             if (miniatureButton != null && miniatureTool != null)
             {

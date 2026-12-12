@@ -108,6 +108,19 @@ namespace VRDirector.Editor
             }
             RefreshAllText();
             CaptureCamera(cam, Path.Combine(outDir, "05_precise_view.png"));
+
+            // Shot 5: Parabolic Ground Teleport Arc + Landing Ring preview
+            if (focusCam != null && focusCam.PreciseView != null) focusCam.PreciseView.SetExpanded(false, cam.transform);
+            var loco = origin.GetComponent<VRLocomotion>();
+            if (loco != null)
+            {
+                Invoke(loco, "Awake");
+                Vector3 handOrigin = cam.transform.position + cam.transform.right * 0.24f - Vector3.up * 0.24f + cam.transform.forward * 0.35f;
+                Vector3 aimDir = (cam.transform.forward + Vector3.up * 0.28f - cam.transform.right * 0.06f).normalized;
+                loco.UpdateTeleportArcFromRay(handOrigin, aimDir);
+            }
+            RefreshAllText();
+            CaptureCamera(cam, Path.Combine(outDir, "06_teleport_arc.png"));
         }
 
         static void CaptureInWorldState(string outDir)
