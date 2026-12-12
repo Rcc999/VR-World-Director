@@ -1,15 +1,17 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
-using GaussianSplatting.Runtime;
 using TMPro;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
+using Debug = UnityEngine.Debug;
 
 namespace VRDirector
 {
@@ -17,10 +19,10 @@ namespace VRDirector
     /// Step 3 with the 3DGS scene: renders the shot along the camera path.
     ///
     /// <see cref="Generate"/> flies a hidden camera through the placed cameras
-    /// (Catmull-Rom positions, slerped rotations, constant Slow / Medium / Fast speed), renders one frame
-    /// per app frame into a texture and saves it as a new shot (PNG frames + shot.json,
-    /// see <see cref="ShotLibrary"/>). A floating screen shows the progress (a loading
-    /// screen); then you are back at the start position with your cameras.
+    /// (Catmull-Rom positions, slerped rotations, constant Slow / Medium / Fast speed),
+    /// renders frames into a texture ring and saves them as a new shot (JPEG frames +
+    /// shot.json, see <see cref="ShotLibrary"/>). A floating screen shows the progress
+    /// (a loading screen); then you are back in the scene with your cameras.
     /// A shot can be watched on a screen (<see cref="Watch"/>, its saved frames) or
     /// ridden (<see cref="Ride"/>: your head follows its path).
     /// server/shots/pull_shot.sh copies the latest shot to the Mac and makes an MP4.
@@ -40,6 +42,13 @@ namespace VRDirector
         [Tooltip("Shot resolution (16:9 to match the camera models' view cones).")]
         public Vector2Int resolution = new(1280, 720);
         public int fps = 30;
+        [Range(50, 100)]
+        [Tooltip("JPEG quality for saved shot frames (much faster & smaller than lossless PNG on mobile XR).")]
+        public int jpgQuality = 92;
+
+        const int RtRingSize = 3;
+        const int MaxInFlightWrites = 4;
+        const long MaxRenderMsPerTick = 6;
 
         public enum Speed { Slow, Medium, Fast }
 
@@ -130,54 +139,175 @@ namespace VRDirector
         IEnumerator Render()
         {
             rendering = true;
-            Isolate(true, 0);
-            var shot = ShotLibrary.Create(NewShotData());
-            string dir = shot.dir;
-
-            // Exact sort and full resolution for the shot; the headset view gets slower meanwhile.
-            var splats = FindObjectsByType<GaussianSplatRenderer>(FindObjectsSortMode.None);
-            var saved = splats.Select(s => (s.m_SortPasses, s.m_RenderScale)).ToArray();
-            foreach (var s in splats) { s.m_SortPasses = 4; s.m_RenderScale = 1f; }
-
-            screenRenderer.material.mainTexture = rt; // the render in progress
-            shotCam.enabled = true;
-            int pending = 0;
-            var writes = new List<Task>();
-            for (int i = 0; i < frames.Count; i++)
+            RenderTexture[] ring = null;
+            int pendingReadbacks = 0;
+            try
             {
-                shotCam.transform.SetPositionAndRotation(frames[i].position, frames[i].rotation);
-                yield return new WaitForEndOfFrame(); // this frame's render is done
-                string path = Path.Combine(dir, $"frame_{i:D4}.png");
-                pending++;
-                AsyncGPUReadback.Request(rt, 0, TextureFormat.RGBA32, req =>
-                {
-                    if (!req.hasError)
-                    {
-                        byte[] raw = req.GetData<byte>().ToArray();
-                        writes.Add(Task.Run(() => File.WriteAllBytes(path,
-                            ImageConversion.EncodeArrayToPNG(raw, GraphicsFormat.R8G8B8A8_SRGB,
-                                                             (uint)resolution.x, (uint)resolution.y))));
-                    }
-                    pending--;
-                });
-                SetStatus($"Rendering {i + 1}/{frames.Count}");
-                while (pending > 4) yield return null; // keep memory bounded
-            }
-            while (pending > 0) yield return null;
-            while (writes.Any(w => !w.IsCompleted)) yield return null;
+                Isolate(true, 0);
+                var shot = ShotLibrary.Create(NewShotData());
+                string dir = shot.dir;
 
-            shotCam.enabled = false;
-            for (int i = 0; i < splats.Length; i++) (splats[i].m_SortPasses, splats[i].m_RenderScale) = saved[i];
-            Isolate(false, 0);
-            rendering = false;
-            Debug.Log($"[VR Director] {shot.data.name} saved: {frames.Count} frames in {dir}");
-            // The dark room was only a loading screen: back to the start of the scene, with
-            // your cameras. Watch or ride the result from the Shots panel.
-            if (locomotion != null) locomotion.ResetToSpawn();
-            screen.SetActive(false);
+                // Small RT ring so AsyncGPUReadback never races with the next shotCam.Render().
+                ring = new RenderTexture[RtRingSize];
+                ring[0] = rt;
+                for (int r = 1; r < ring.Length; r++)
+                {
+                    ring[r] = new RenderTexture(resolution.x, resolution.y, 24,
+                                                RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
+                        { name = $"Shot_{r}" };
+                }
+                var slotBusy = new bool[ring.Length];
+
+                screenRenderer.material.mainTexture = rt;
+                screen.SetActive(false); // reopen cleanly in front of where you are looking
+                ShowScreen($"Rendering 0/{frames.Count}");
+                yield return null; // let the isolated screen appear before rendering starts
+
+                int total = frames.Count;
+                int w = resolution.x, h = resolution.y;
+                int quality = Mathf.Clamp(jpgQuality, 50, 100);
+                int inFlightWrites = 0;
+                int savedCount = 0;
+                int failedCount = 0;
+                int slot = 0;
+                var frameWatch = new Stopwatch();
+
+                for (int i = 0; i < total; )
+                {
+                    frameWatch.Restart();
+                    while (i < total)
+                    {
+                        if (slotBusy[slot]
+                            || Volatile.Read(ref pendingReadbacks) >= ring.Length
+                            || Volatile.Read(ref inFlightWrites) >= MaxInFlightWrites)
+                            break;
+
+                        var frameRt = ring[slot];
+                        int capturedSlot = slot;
+                        string path = Path.Combine(dir, $"frame_{i:D4}.jpg");
+
+                        shotCam.targetTexture = frameRt;
+                        shotCam.transform.SetPositionAndRotation(frames[i].position, frames[i].rotation);
+                        shotCam.Render();
+                        screenRenderer.material.mainTexture = frameRt;
+
+                        slotBusy[capturedSlot] = true;
+                        Interlocked.Increment(ref pendingReadbacks);
+                        bool requested = false;
+                        try
+                        {
+                            AsyncGPUReadback.Request(frameRt, 0, TextureFormat.RGBA32, req =>
+                            {
+                                try
+                                {
+                                    if (!req.hasError)
+                                    {
+                                        byte[] raw = req.GetData<byte>().ToArray();
+                                        Interlocked.Increment(ref inFlightWrites);
+                                        Task.Run(() =>
+                                        {
+                                            try
+                                            {
+                                                byte[] encoded = ImageConversion.EncodeArrayToJPG(
+                                                    raw, GraphicsFormat.R8G8B8A8_SRGB, (uint)w, (uint)h, 0, quality);
+                                                File.WriteAllBytes(path, encoded);
+                                                Interlocked.Increment(ref savedCount);
+                                            }
+                                            catch (Exception e)
+                                            {
+                                                Interlocked.Increment(ref failedCount);
+                                                Debug.LogError($"[VR Director] Failed saving {path}: {e.Message}");
+                                            }
+                                            finally
+                                            {
+                                                Interlocked.Decrement(ref inFlightWrites);
+                                            }
+                                        });
+                                    }
+                                    else
+                                    {
+                                        Interlocked.Increment(ref failedCount);
+                                        Debug.LogWarning($"[VR Director] GPU readback error for {path}");
+                                    }
+                                }
+                                catch (Exception e)
+                                {
+                                    Interlocked.Increment(ref failedCount);
+                                    Debug.LogError($"[VR Director] Readback callback failed for {path}: {e.Message}");
+                                }
+                                finally
+                                {
+                                    slotBusy[capturedSlot] = false;
+                                    Interlocked.Decrement(ref pendingReadbacks);
+                                }
+                            });
+                            requested = true;
+                        }
+                        finally
+                        {
+                            if (!requested)
+                            {
+                                slotBusy[capturedSlot] = false;
+                                Interlocked.Decrement(ref pendingReadbacks);
+                            }
+                        }
+
+                        i++;
+                        slot = (slot + 1) % ring.Length;
+                        SetStatus($"Rendering {i}/{total}");
+
+                        // Keep VR head tracking smooth while letting fast scenes batch multiple frames per tick.
+                        if (frameWatch.ElapsedMilliseconds >= MaxRenderMsPerTick)
+                            break;
+                    }
+                    yield return null;
+                }
+
+                // Drain the small bounded tail of in-flight readbacks & JPEG writes.
+                while (Volatile.Read(ref pendingReadbacks) > 0 || Volatile.Read(ref inFlightWrites) > 0)
+                {
+                    int done = Volatile.Read(ref savedCount) + Volatile.Read(ref failedCount);
+                    SetStatus($"Saving {done}/{total}");
+                    yield return null;
+                }
+
+                Debug.Log($"[VR Director] {shot.data.name} saved: {savedCount}/{total} frames in {dir}" +
+                          (failedCount > 0 ? $" ({failedCount} failed)" : ""));
+            }
+            finally
+            {
+                if (Volatile.Read(ref pendingReadbacks) > 0)
+                    AsyncGPUReadback.WaitAllRequests();
+                if (shotCam != null)
+                {
+                    shotCam.enabled = false;
+                    shotCam.targetTexture = rt;
+                }
+                if (screenRenderer != null && screenRenderer.material != null)
+                    screenRenderer.material.mainTexture = rt;
+                if (ring != null)
+                {
+                    for (int r = 1; r < ring.Length; r++)
+                    {
+                        if (ring[r] != null)
+                        {
+                            ring[r].Release();
+                            Destroy(ring[r]);
+                        }
+                    }
+                }
+                Isolate(false, 0);
+                rendering = false;
+                if (screen != null) screen.SetActive(false);
+                // The dark room was only a loading screen: back to the start of the scene, with
+                // your cameras. Watch or ride the result from the Shots panel.
+                if (locomotion != null) locomotion.ResetToSpawn();
+            }
         }
 
         int headsetMask;
+        bool isolated;
+        bool menuHidden;
 
         /// <summary>
         /// Isolates the headset view while rendering, watching, or riding:
@@ -187,18 +317,55 @@ namespace VRDirector
         /// </summary>
         void Isolate(bool on, int extraLayers, bool hideMenu = true)
         {
-            var head = origin.Camera;
+            var head = origin != null ? origin.Camera : null;
             if (on)
             {
-                headsetMask = head.cullingMask;
-                if (SceneLayers.Overlay >= 0) head.cullingMask = (1 << SceneLayers.Overlay) | extraLayers;
+                if (!isolated && head != null)
+                    headsetMask = head.cullingMask;
+                isolated = true;
+                if (head != null && SceneLayers.Overlay >= 0)
+                    head.cullingMask = (1 << SceneLayers.Overlay) | extraLayers;
+                if (menu != null && hideMenu)
+                {
+                    menu.SetActive(false);
+                    menuHidden = true;
+                }
             }
-            else head.cullingMask = headsetMask;
-            if (menu != null && hideMenu) menu.SetActive(!on);
-            tool.SetInteractive(!on);
+            else
+            {
+                if (isolated && head != null)
+                    head.cullingMask = headsetMask;
+                isolated = false;
+                if (menu != null && (hideMenu || menuHidden))
+                {
+                    menu.SetActive(true);
+                    menuHidden = false;
+                }
+            }
+            if (tool != null) tool.SetInteractive(!on);
             if (jumpTool != null) jumpTool.SetInteractive(!on);
             if (miniatureTool != null) miniatureTool.SetInteractive(!on);
             if (locomotion != null) locomotion.enabled = !on;
+        }
+
+        void OnDisable()
+        {
+            if (rendering || watch != null || ride != null || isolated)
+            {
+                StopAllCoroutines();
+                watch = null;
+                ride = null;
+                rendering = false;
+                if (shotCam != null) shotCam.enabled = false;
+                if (isolated) Isolate(false, 0);
+                if (screen != null) screen.SetActive(false);
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (rt != null) { rt.Release(); Destroy(rt); rt = null; }
+            if (playTex != null) { Destroy(playTex); playTex = null; }
         }
 
         /// <summary>
@@ -232,17 +399,24 @@ namespace VRDirector
         }
 
         /// <summary>
-        /// Plays a saved shot's PNG frames on the screen in a loop, at the shot's fps.
+        /// Plays a saved shot's frames (.jpg or legacy .png) on the screen in a loop, at the shot's fps.
         /// Frames are read from disk in the background one ahead; if decoding falls
         /// behind, frames are skipped so the duration stays right.
         /// </summary>
         IEnumerator WatchFrames(ShotLibrary.Shot shot)
         {
+            var files = ShotLibrary.FrameFiles(shot.dir);
+            if (files.Length == 0)
+            {
+                watch = null;
+                ShowScreen($"{shot.data.name} has no frames");
+                yield break;
+            }
+            float rate = shot.data.fps > 0 ? shot.data.fps : fps;
             Isolate(true, 0, hideMenu: false);
-            var files = Directory.GetFiles(shot.dir, "frame_*.png").OrderBy(f => f).ToArray();
             screenRenderer.material.mainTexture = playTex;
             screen.SetActive(false); // reopen in front of you
-            ShowScreen($"{shot.data.name}  ({files.Length / (float)fps:F1} s)");
+            ShowScreen($"{shot.data.name}  ({files.Length / rate:F1} s)");
             while (true)
             {
                 float t0 = Time.time;
@@ -252,11 +426,11 @@ namespace VRDirector
                 {
                     while (!load.IsCompleted) yield return null;
                     if (load.Status == TaskStatus.RanToCompletion) playTex.LoadImage(load.Result, false);
-                    i = Mathf.Max(i + 1, Mathf.FloorToInt((Time.time - t0) * fps) + 1);
+                    i = Mathf.Max(i + 1, Mathf.FloorToInt((Time.time - t0) * rate) + 1);
                     if (i >= files.Length) break;
                     string next = files[i];
                     load = Task.Run(() => File.ReadAllBytes(next));
-                    while (Time.time - t0 < i / (float)fps) yield return null;
+                    while (Time.time - t0 < i / rate) yield return null;
                 }
                 yield return new WaitForSeconds(0.5f);
             }
@@ -365,11 +539,13 @@ namespace VRDirector
 
         void ShowScreen(string text = null)
         {
-            if (!screen.activeSelf)
+            if (!screen.activeSelf && origin != null && origin.Camera != null)
             {
                 // 1.4 m in front of the head, level, facing you.
                 var head = origin.Camera.transform;
                 Vector3 fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
+                if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up).normalized;
+                if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
                 screen.transform.SetPositionAndRotation(head.position + fwd * 1.4f, Quaternion.LookRotation(fwd, Vector3.up));
                 screen.SetActive(true);
             }

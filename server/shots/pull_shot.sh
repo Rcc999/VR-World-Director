@@ -7,7 +7,7 @@
 #   shots/pull_shot.sh --list     list the shots on the headset
 #   VFLIP=1 shots/pull_shot.sh    if the video comes out upside down
 #
-# On the headset shots live in Shots/<scene>/<yyyyMMdd_HHmmss>/ (frame_*.png + shot.json).
+# On the headset shots live in Shots/<scene>/<yyyyMMdd_HHmmss>/ (frame_*.jpg or frame_*.png + shot.json).
 # Writes outputs/shots/<scene>/<name>/ with the frames, shot.json and <name>.mp4.
 set -euo pipefail
 
@@ -35,6 +35,8 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 
 FPS=$(grep -o '"fps": *[0-9]*' "$OUT/shot.json" | grep -o '[0-9]*$')
 VF=${VFLIP:+-vf vflip}
-ffmpeg -v error -y -framerate "${FPS:-30}" -i "$OUT/frame_%04d.png" $VF \
+EXT=png
+[ -f "$OUT/frame_0000.jpg" ] && EXT=jpg
+ffmpeg -v error -y -framerate "${FPS:-30}" -i "$OUT/frame_%04d.$EXT" $VF \
   -c:v libx264 -pix_fmt yuv420p -crf 18 "$OUT/$NAME.mp4"
-echo "-> $OUT/$NAME.mp4 ($(ls "$OUT"/frame_*.png | wc -l | tr -d ' ') frames @ ${FPS:-30} fps)"
+echo "-> $OUT/$NAME.mp4 ($(ls "$OUT"/frame_*."$EXT" | wc -l | tr -d ' ') frames @ ${FPS:-30} fps)"
