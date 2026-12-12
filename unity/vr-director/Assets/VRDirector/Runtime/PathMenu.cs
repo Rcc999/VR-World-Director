@@ -40,6 +40,7 @@ namespace VRDirector
 
             newCamera.OnClicked.AddListener(() =>
             {
+                shot.DismissNotice();
                 if (jumpTool != null) jumpTool.CancelAim();
                 if (miniatureTool != null && miniatureTool.IsActive)
                 {
@@ -164,6 +165,7 @@ namespace VRDirector
         /// <summary>Closes every panel but <paramref name="except"/> (so a button toggles its own).</summary>
         void CloseAll(Component except = null)
         {
+            if (shot != null) shot.DismissNotice();
             if (except != help) help.Close();
             if (except != shots) shots.Close();
             if (worlds != null && except != worlds) worlds.Close();

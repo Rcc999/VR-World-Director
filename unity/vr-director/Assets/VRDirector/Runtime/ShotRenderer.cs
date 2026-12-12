@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MixedReality.Toolkit.UX;
 using TMPro;
 using Unity.XR.CoreUtils;
 using UnityEngine;
@@ -45,6 +46,8 @@ namespace VRDirector
         [Range(50, 100)]
         [Tooltip("JPEG quality for saved shot frames (much faster & smaller than lossless PNG on mobile XR).")]
         public int jpgQuality = 92;
+        [Tooltip("Seconds before a floating warning notice (e.g. 'Place at least 2 cameras first') auto-hides.")]
+        public float noticeDuration = 4f;
 
         const int RtRingSize = 3;
         const int MaxInFlightWrites = 4;
@@ -70,9 +73,12 @@ namespace VRDirector
         Renderer screenRenderer;
         Texture2D playTex;
         TextMeshPro status;
+        GameObject notice;
+        TextMeshPro noticeText;
+        readonly List<Material> noticeMaterials = new();
         bool rendering;
         List<Pose> frames;
-        Coroutine ride, watch;
+        Coroutine ride, watch, noticeRoutine;
 
         void Awake()
         {
@@ -94,16 +100,20 @@ namespace VRDirector
             shotCam.enabled = false;
             playTex = new Texture2D(resolution.x, resolution.y, TextureFormat.RGBA32, false) { name = "Shot Playback" };
             BuildScreen();
+            BuildNotice();
+            if (tool != null) tool.OnCamerasChanged += DismissNotice;
         }
 
         public void Generate()
         {
             if (rendering) return;
+            DismissNotice();
             if (miniatureTool != null && miniatureTool.IsActive) miniatureTool.Exit();
             frames = SampleFrames(tool.Cameras.Select(c => new Pose(c.transform.position, c.transform.rotation)).ToList());
             if (frames == null)
             {
-                ShowScreen($"Place at least 2 cameras first");
+                Stop();
+                ShowNotice("Place at least 2 cameras first");
                 return;
             }
             Stop();
@@ -114,8 +124,9 @@ namespace VRDirector
         public void Watch(ShotLibrary.Shot shot)
         {
             if (rendering || shot == null) return;
+            DismissNotice();
             Stop();
-            if (!shot.HasFrames) { ShowScreen($"{shot.data.name} has no frames"); return; }
+            if (!shot.HasFrames) { ShowNotice($"{shot.data.name} has no frames"); return; }
             watch = StartCoroutine(WatchFrames(shot));
         }
 
@@ -123,17 +134,26 @@ namespace VRDirector
         public void Ride(ShotLibrary.Shot shot)
         {
             if (rendering || shot == null || shot.FrameCount < 2) return;
+            DismissNotice();
             if (miniatureTool != null && miniatureTool.IsActive) miniatureTool.Exit();
             Stop();
             ride = StartCoroutine(RidePath(shot.data));
         }
 
-        /// <summary>Stops watching or riding.</summary>
+        /// <summary>Stops watching or riding and dismisses any warning notice.</summary>
         public void Stop()
         {
+            DismissNotice();
             if (watch != null) { StopCoroutine(watch); watch = null; Isolate(false, 0, hideMenu: false); }
             if (ride != null) { StopCoroutine(ride); EndRide(); }
-            if (!rendering) screen.SetActive(false);
+            if (!rendering && screen != null) screen.SetActive(false);
+        }
+
+        /// <summary>Hides the floating warning banner (e.g. "Place at least 2 cameras first").</summary>
+        public void DismissNotice()
+        {
+            if (noticeRoutine != null) { StopCoroutine(noticeRoutine); noticeRoutine = null; }
+            if (notice != null) notice.SetActive(false);
         }
 
         IEnumerator Render()
@@ -350,22 +370,28 @@ namespace VRDirector
 
         void OnDisable()
         {
-            if (rendering || watch != null || ride != null || isolated)
+            if (rendering || watch != null || ride != null || noticeRoutine != null || isolated)
             {
                 StopAllCoroutines();
                 watch = null;
                 ride = null;
+                noticeRoutine = null;
                 rendering = false;
                 if (shotCam != null) shotCam.enabled = false;
                 if (isolated) Isolate(false, 0);
                 if (screen != null) screen.SetActive(false);
+                if (notice != null) notice.SetActive(false);
             }
         }
 
         void OnDestroy()
         {
+            if (tool != null) tool.OnCamerasChanged -= DismissNotice;
             if (rt != null) { rt.Release(); Destroy(rt); rt = null; }
             if (playTex != null) { Destroy(playTex); playTex = null; }
+            foreach (var m in noticeMaterials)
+                if (m != null) Destroy(m);
+            noticeMaterials.Clear();
         }
 
         /// <summary>
@@ -409,7 +435,7 @@ namespace VRDirector
             if (files.Length == 0)
             {
                 watch = null;
-                ShowScreen($"{shot.data.name} has no frames");
+                ShowNotice($"{shot.data.name} has no frames");
                 yield break;
             }
             float rate = shot.data.fps > 0 ? shot.data.fps : fps;
@@ -543,9 +569,7 @@ namespace VRDirector
             {
                 // 1.4 m in front of the head, level, facing you.
                 var head = origin.Camera.transform;
-                Vector3 fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
-                if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up).normalized;
-                if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+                Vector3 fwd = FlatForward(head);
                 screen.transform.SetPositionAndRotation(head.position + fwd * 1.4f, Quaternion.LookRotation(fwd, Vector3.up));
                 screen.SetActive(true);
             }
@@ -553,5 +577,118 @@ namespace VRDirector
         }
 
         void SetStatus(string text) => ShowScreen(text);
+
+        // --- dismissible floating notice --------------------------------------
+
+        void BuildNotice()
+        {
+            notice = new GameObject("Shot Notice");
+            notice.transform.SetParent(transform, false);
+
+            var template = tool != null ? tool.bodyMaterial : null;
+            var bgMat = MakeNoticeMat(template, new Color(0.05f, 0.06f, 0.09f, 1f));
+            var borderMat = MakeNoticeMat(template, new Color(1.00f, 0.48f, 0.12f, 1f));
+
+            const float w = 0.44f, h = 0.145f;
+            AddNoticeQuad(notice.transform, "Border", new Vector3(0f, 0f, 0.008f), new Vector2(w + 0.012f, h + 0.012f), borderMat);
+            AddNoticeQuad(notice.transform, "Background", new Vector3(0f, 0f, 0.005f), new Vector2(w, h), bgMat);
+
+            noticeText = new GameObject("Message").AddComponent<TextMeshPro>();
+            noticeText.transform.SetParent(notice.transform, false);
+            noticeText.transform.localPosition = new Vector3(0f, 0.026f, -0.002f);
+            noticeText.font = font;
+            noticeText.fontSize = 0.24f;
+            noticeText.fontStyle = FontStyles.Bold;
+            noticeText.color = Color.white;
+            noticeText.alignment = TextAlignmentOptions.Center;
+            noticeText.rectTransform.sizeDelta = new Vector2(w - 0.03f, 0.065f);
+
+            var buttonPrefab = tool != null ? tool.preciseToggleButtonPrefab : null;
+            if (buttonPrefab != null)
+            {
+                var btnGo = Instantiate(buttonPrefab, notice.transform);
+                btnGo.name = "Close Notice Button";
+                btnGo.transform.localPosition = new Vector3(0f, -0.036f, -0.004f);
+                btnGo.transform.localRotation = Quaternion.identity;
+                btnGo.transform.localScale = Vector3.one * 1.05f;
+                PathMenu.SetLabel(btnGo.transform, "Close");
+                foreach (var t in btnGo.GetComponentsInChildren<TMP_Text>(true))
+                {
+                    if (t.gameObject.name.Contains("Icon")) continue;
+                    if (font != null) t.font = font;
+                    t.fontSize = 0.12f;
+                    t.fontStyle = FontStyles.Bold;
+                    t.color = Color.white;
+                    t.alignment = TextAlignmentOptions.Center;
+                    t.rectTransform.localPosition = new Vector3(0f, 0f, t.rectTransform.localPosition.z);
+                    t.rectTransform.sizeDelta = new Vector2(0.11f, 0.028f);
+                }
+                AddNoticeQuad(btnGo.transform, "Button Backing", new Vector3(0f, 0f, 0.006f), new Vector2(0.12f, 0.032f), bgMat);
+                var btn = btnGo.GetComponent<PressableButton>();
+                if (btn != null) btn.OnClicked.AddListener(DismissNotice);
+            }
+
+            if (SceneLayers.Overlay >= 0) SceneLayers.SetLayerRecursively(notice, SceneLayers.Overlay);
+            notice.SetActive(false);
+        }
+
+        void ShowNotice(string text)
+        {
+            if (notice == null) return;
+            DismissNotice();
+            if (origin != null && origin.Camera != null)
+            {
+                // Arm's reach in front of you so the Close button is easy to poke directly.
+                var head = origin.Camera.transform;
+                Vector3 fwd = FlatForward(head);
+                notice.transform.SetPositionAndRotation(
+                    head.position + fwd * 0.62f - 0.08f * Vector3.up,
+                    Quaternion.LookRotation(fwd, Vector3.up));
+            }
+            noticeText.text = text;
+            notice.SetActive(true);
+            if (noticeDuration > 0f)
+                noticeRoutine = StartCoroutine(AutoDismissNotice(noticeDuration));
+        }
+
+        IEnumerator AutoDismissNotice(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+            noticeRoutine = null;
+            if (notice != null) notice.SetActive(false);
+        }
+
+        Material MakeNoticeMat(Material template, Color color)
+        {
+            var mat = template != null
+                ? new Material(template)
+                : new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            mat.SetColor("_BaseColor", color);
+            mat.color = color;
+            noticeMaterials.Add(mat);
+            return mat;
+        }
+
+        static void AddNoticeQuad(Transform parent, string name, Vector3 pos, Vector2 size, Material mat)
+        {
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = name;
+            Destroy(q.GetComponent<Collider>());
+            q.transform.SetParent(parent, false);
+            q.transform.localPosition = pos;
+            q.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var r = q.GetComponent<Renderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+
+        static Vector3 FlatForward(Transform head)
+        {
+            Vector3 fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up).normalized;
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+            return fwd;
+        }
     }
 }
