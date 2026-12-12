@@ -75,7 +75,6 @@ namespace VRDirector
         TextMeshPro status;
         GameObject notice;
         TextMeshPro noticeText;
-        readonly List<Material> noticeMaterials = new();
         bool rendering;
         List<Pose> frames;
         Coroutine ride, watch, noticeRoutine;
@@ -389,9 +388,6 @@ namespace VRDirector
             if (tool != null) tool.OnCamerasChanged -= DismissNotice;
             if (rt != null) { rt.Release(); Destroy(rt); rt = null; }
             if (playTex != null) { Destroy(playTex); playTex = null; }
-            foreach (var m in noticeMaterials)
-                if (m != null) Destroy(m);
-            noticeMaterials.Clear();
         }
 
         /// <summary>
@@ -585,23 +581,20 @@ namespace VRDirector
             notice = new GameObject("Shot Notice");
             notice.transform.SetParent(transform, false);
 
-            var template = tool != null ? tool.bodyMaterial : null;
-            var bgMat = MakeNoticeMat(template, new Color(0.05f, 0.06f, 0.09f, 1f));
-            var borderMat = MakeNoticeMat(template, new Color(1.00f, 0.48f, 0.12f, 1f));
-
             const float w = 0.44f, h = 0.145f;
-            AddNoticeQuad(notice.transform, "Border", new Vector3(0f, 0f, 0.008f), new Vector2(w + 0.012f, h + 0.012f), borderMat);
-            AddNoticeQuad(notice.transform, "Background", new Vector3(0f, 0f, 0.005f), new Vector2(w, h), bgMat);
+            VRMenuTheme.CreateCard(notice.transform, "Background", new Vector3(0f, 0f, 0.005f),
+                new Vector2(w, h), VRMenuTheme.PanelFill, VRMenuTheme.NoticeBorder,
+                radius: 0.014f, borderWidth: 0.0022f);
 
             noticeText = new GameObject("Message").AddComponent<TextMeshPro>();
             noticeText.transform.SetParent(notice.transform, false);
-            noticeText.transform.localPosition = new Vector3(0f, 0.026f, -0.002f);
+            noticeText.transform.localPosition = new Vector3(0f, 0.028f, -0.002f);
             noticeText.font = font;
-            noticeText.fontSize = 0.24f;
+            noticeText.fontSize = 0.22f;
             noticeText.fontStyle = FontStyles.Bold;
             noticeText.color = Color.white;
             noticeText.alignment = TextAlignmentOptions.Center;
-            noticeText.rectTransform.sizeDelta = new Vector2(w - 0.03f, 0.065f);
+            noticeText.rectTransform.sizeDelta = new Vector2(w - 0.04f, 0.060f);
 
             var buttonPrefab = tool != null ? tool.preciseToggleButtonPrefab : null;
             if (buttonPrefab != null)
@@ -610,22 +603,13 @@ namespace VRDirector
                 btnGo.name = "Close Notice Button";
                 btnGo.transform.localPosition = new Vector3(0f, -0.036f, -0.004f);
                 btnGo.transform.localRotation = Quaternion.identity;
-                btnGo.transform.localScale = Vector3.one * 1.05f;
-                PathMenu.SetLabel(btnGo.transform, "Close");
-                foreach (var t in btnGo.GetComponentsInChildren<TMP_Text>(true))
-                {
-                    if (t.gameObject.name.Contains("Icon")) continue;
-                    if (font != null) t.font = font;
-                    t.fontSize = 0.12f;
-                    t.fontStyle = FontStyles.Bold;
-                    t.color = Color.white;
-                    t.alignment = TextAlignmentOptions.Center;
-                    t.rectTransform.localPosition = new Vector3(0f, 0f, t.rectTransform.localPosition.z);
-                    t.rectTransform.sizeDelta = new Vector2(0.11f, 0.028f);
-                }
-                AddNoticeQuad(btnGo.transform, "Button Backing", new Vector3(0f, 0f, 0.006f), new Vector2(0.12f, 0.032f), bgMat);
                 var btn = btnGo.GetComponent<PressableButton>();
-                if (btn != null) btn.OnClicked.AddListener(DismissNotice);
+                if (btn != null)
+                {
+                    VRMenuTheme.StyleButton(btn, new Vector2(0.130f, 0.034f),
+                        VRMenuTheme.ButtonStyle.Neutral, font, fontSize: 0.088f)?.SetLabel("Close");
+                    btn.OnClicked.AddListener(DismissNotice);
+                }
             }
 
             if (SceneLayers.Overlay >= 0) SceneLayers.SetLayerRecursively(notice, SceneLayers.Overlay);
@@ -656,31 +640,6 @@ namespace VRDirector
             yield return new WaitForSeconds(seconds);
             noticeRoutine = null;
             if (notice != null) notice.SetActive(false);
-        }
-
-        Material MakeNoticeMat(Material template, Color color)
-        {
-            var mat = template != null
-                ? new Material(template)
-                : new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            mat.SetColor("_BaseColor", color);
-            mat.color = color;
-            noticeMaterials.Add(mat);
-            return mat;
-        }
-
-        static void AddNoticeQuad(Transform parent, string name, Vector3 pos, Vector2 size, Material mat)
-        {
-            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            q.name = name;
-            Destroy(q.GetComponent<Collider>());
-            q.transform.SetParent(parent, false);
-            q.transform.localPosition = pos;
-            q.transform.localScale = new Vector3(size.x, size.y, 1f);
-            var r = q.GetComponent<Renderer>();
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
         }
 
         static Vector3 FlatForward(Transform head)

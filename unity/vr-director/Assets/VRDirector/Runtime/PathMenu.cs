@@ -8,11 +8,9 @@ using UnityEngine;
 namespace VRDirector
 {
     /// <summary>
-    /// The MRTK hand menu on the left palm (turn the palm toward you; poke the buttons
-    /// with the right index finger): New camera / Cancel, Undo, Clear all, Save |
-    /// Speed (Slow / Medium / Fast), Generate, Shots (browse, watch, ride, edit, rename,
-    /// delete; "Stop" while one plays) | Jump, Fall, Worlds (scene picker), World state
-    /// (world state scenes only), Reset position, Help.
+    /// Tabbed Spatial Dock on the left palm (turn the palm toward you; poke with your right
+    /// index finger). Organizes controls into three clean tabs — Direct, Move, and World —
+    /// styled with <see cref="VRMenuTheme"/> dark-slate rounded cards and semantic accents.
     /// </summary>
     public class PathMenu : MonoBehaviour
     {
@@ -29,8 +27,27 @@ namespace VRDirector
         public PressableButton newCamera, undo, clear, save, resetPosition, speed, generate, shotsButton, helpButton,
                                worldsButton, worldStateButton, jumpButton, fallButton, miniatureButton, roofCutButton;
 
+        public enum Tab { Direct, Move, World }
+
+        const float DockWidth = 0.332f;
+        const float DockHeight = 0.200f;
+        const float TopBarY = 0.068f;
+        const float ButtonZ = -0.008f;
+
+        Tab activeTab = Tab.Direct;
+        GameObject directGroup, moveGroup, worldGroup;
+        VRStyledButton tabDirectStyle, tabMoveStyle, tabWorldStyle;
+        VRStyledButton newCamStyle, genStyle, undoStyle, speedStyle, saveStyle, shotsStyle, clearStyle;
+        VRStyledButton miniStyle, roofStyle, jumpStyle, fallStyle, resetStyle;
+        VRStyledButton worldsStyle, worldStateStyle, helpStyle;
+        TextMeshPro statusChipText;
+
         float savedAt = -10f;
         float onGroundAt = -10f;
+        float clearArmedAt = -10f;
+        int cachedShotCount;
+        bool wasRendering;
+        bool wasShotsOpen;
 
         void Awake()
         {
@@ -38,9 +55,11 @@ namespace VRDirector
             foreach (var s in GetComponentsInChildren<SolverHandler>(true))
                 s.TrackedHandedness = Handedness.Left;
 
+            BuildSpatialDock();
+
             newCamera.OnClicked.AddListener(() =>
             {
-                shot.DismissNotice();
+                if (shot != null) shot.DismissNotice();
                 if (jumpTool != null) jumpTool.CancelAim();
                 if (miniatureTool != null && miniatureTool.IsActive)
                 {
@@ -59,6 +78,13 @@ namespace VRDirector
             });
             clear.OnClicked.AddListener(() =>
             {
+                if (tool.Cameras.Count == 0 && !tool.IsHolding) return;
+                if (Time.time - clearArmedAt > 3f)
+                {
+                    clearArmedAt = Time.time;
+                    return;
+                }
+                clearArmedAt = -10f;
                 if (miniatureTool != null) miniatureTool.CancelHeld();
                 tool.Clear();
             });
@@ -76,7 +102,8 @@ namespace VRDirector
                 if (shot.IsWatching || shot.IsRiding) shot.Stop();
                 else { CloseAll(except: shots); shots.Toggle(); }
             });
-            helpButton.OnClicked.AddListener(() => { CloseAll(except: help); help.Toggle(); });
+            if (helpButton != null && help != null)
+                helpButton.OnClicked.AddListener(() => { CloseAll(except: help); help.Toggle(); });
             if (worldsButton != null && worlds != null)
                 worldsButton.OnClicked.AddListener(() => { CloseAll(except: worlds); worlds.Toggle(); });
             if (worldStateButton != null && worldState != null)
@@ -124,41 +151,276 @@ namespace VRDirector
                 if (jumpTool != null) jumpTool.StopMotion();
                 locomotion.ResetToSpawn();
             });
+
+            SelectTab(Tab.Direct);
+        }
+
+        void Start() => RefreshShotCount();
+
+        void RefreshShotCount() => cachedShotCount = ShotLibrary.List().Count;
+
+        void BuildSpatialDock()
+        {
+            var content = GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "MenuContent") ?? transform;
+            var collection = GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "ButtonCollection") ?? content;
+            content.localScale = Vector3.one * 0.88f;
+
+            // Hide legacy MRTK hand-menu backplate, flat black quads, headers, and divider.
+            foreach (var t in content.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "UX.HandMenu.Backplate" || t.name == "Black Backing"
+                    || t.name == "Header" || t.name == "Divider")
+                {
+                    t.gameObject.SetActive(false);
+                }
+            }
+
+            int uiLayer = gameObject.layer;
+            TMP_FontAsset font = tool != null ? tool.font : null;
+
+            // Main rounded dark-slate spatial dock card.
+            VRMenuTheme.CreateCard(content, "SpatialDockCard", new Vector3(0f, 0f, 0.012f),
+                new Vector2(DockWidth, DockHeight),
+                VRMenuTheme.PanelFill, VRMenuTheme.PanelBorder, radius: 0.016f, borderWidth: 0.0018f, layer: uiLayer);
+
+            // Top tab rail card (left) + live camera status pill (right).
+            VRMenuTheme.CreateCard(content, "TabRailCard", new Vector3(-0.036f, TopBarY, 0.004f),
+                new Vector2(0.228f, 0.034f),
+                VRMenuTheme.RailFill, VRMenuTheme.RailBorder, radius: 0.009f, borderWidth: 0.0012f, layer: uiLayer);
+
+            var chipGo = VRMenuTheme.CreateCard(content, "StatusChip", new Vector3(0.118f, TopBarY, 0.004f),
+                new Vector2(0.068f, 0.032f),
+                VRMenuTheme.RailFill, VRMenuTheme.RailBorder, radius: 0.014f, borderWidth: 0.0012f, layer: uiLayer);
+            statusChipText = new GameObject("StatusChipText").AddComponent<TextMeshPro>();
+            statusChipText.transform.SetParent(content, false);
+            statusChipText.transform.localPosition = new Vector3(0.118f, TopBarY, -0.002f);
+            if (font != null) statusChipText.font = font;
+            statusChipText.fontSize = 0.072f;
+            statusChipText.fontStyle = FontStyles.Bold;
+            statusChipText.color = VRMenuTheme.MutedText;
+            statusChipText.alignment = TextAlignmentOptions.Center;
+            statusChipText.rectTransform.sizeDelta = new Vector2(0.064f, 0.028f);
+            statusChipText.gameObject.layer = uiLayer;
+            _ = chipGo;
+
+            // Create the 3 segmented top tabs (Direct | Move | World).
+            GameObject btnTemplate = (tool != null && tool.preciseToggleButtonPrefab != null)
+                ? tool.preciseToggleButtonPrefab
+                : (helpButton != null ? helpButton.gameObject : newCamera.gameObject);
+
+            tabDirectStyle = CreateTabButton(collection, btnTemplate, "Tab_Direct", "Direct",
+                new Vector3(-0.110f, TopBarY, ButtonZ), font, uiLayer, () => SelectTab(Tab.Direct));
+            tabMoveStyle = CreateTabButton(collection, btnTemplate, "Tab_Move", "Move",
+                new Vector3(-0.036f, TopBarY, ButtonZ), font, uiLayer, () => SelectTab(Tab.Move));
+            tabWorldStyle = CreateTabButton(collection, btnTemplate, "Tab_World", "World",
+                new Vector3(0.038f, TopBarY, ButtonZ), font, uiLayer, () => SelectTab(Tab.World));
+
+            // Create per-tab container groups.
+            directGroup = CreateGroup(collection, "Group_Direct", uiLayer);
+            moveGroup = CreateGroup(collection, "Group_Move", uiLayer);
+            worldGroup = CreateGroup(collection, "Group_World", uiLayer);
+
+            // --- Direct tab (default) ---
+            newCamStyle = PlaceButton(newCamera, directGroup.transform, new Vector3(-0.078f, 0.017f, ButtonZ),
+                new Vector2(0.148f, 0.046f), VRMenuTheme.ButtonStyle.PrimaryAmber, font, 0.095f);
+            genStyle = PlaceButton(generate, directGroup.transform, new Vector3(0.078f, 0.017f, ButtonZ),
+                new Vector2(0.148f, 0.046f), VRMenuTheme.ButtonStyle.PrimaryTeal, font, 0.095f);
+
+            undoStyle = PlaceButton(undo, directGroup.transform, new Vector3(-0.103f, -0.031f, ButtonZ),
+                new Vector2(0.096f, 0.034f), VRMenuTheme.ButtonStyle.Neutral, font, 0.085f);
+            speedStyle = PlaceButton(speed, directGroup.transform, new Vector3(0f, -0.031f, ButtonZ),
+                new Vector2(0.096f, 0.034f), VRMenuTheme.ButtonStyle.Neutral, font, 0.080f);
+            saveStyle = PlaceButton(save, directGroup.transform, new Vector3(0.103f, -0.031f, ButtonZ),
+                new Vector2(0.096f, 0.034f), VRMenuTheme.ButtonStyle.Neutral, font, 0.085f);
+
+            shotsStyle = PlaceButton(shotsButton, directGroup.transform, new Vector3(-0.078f, -0.072f, ButtonZ),
+                new Vector2(0.148f, 0.034f), VRMenuTheme.ButtonStyle.AccentBlue, font, 0.086f);
+            clearStyle = PlaceButton(clear, directGroup.transform, new Vector3(0.078f, -0.072f, ButtonZ),
+                new Vector2(0.148f, 0.034f), VRMenuTheme.ButtonStyle.Danger, font, 0.086f);
+
+            // --- Move tab ---
+            miniStyle = PlaceButton(miniatureButton, moveGroup.transform, new Vector3(-0.078f, 0.018f, ButtonZ),
+                new Vector2(0.148f, 0.042f), VRMenuTheme.ButtonStyle.Neutral, font, 0.092f);
+            roofStyle = PlaceButton(roofCutButton, moveGroup.transform, new Vector3(0.078f, 0.018f, ButtonZ),
+                new Vector2(0.148f, 0.042f), VRMenuTheme.ButtonStyle.Neutral, font, 0.088f);
+
+            jumpStyle = PlaceButton(jumpButton, moveGroup.transform, new Vector3(-0.078f, -0.028f, ButtonZ),
+                new Vector2(0.148f, 0.040f), VRMenuTheme.ButtonStyle.Neutral, font, 0.090f);
+            fallStyle = PlaceButton(fallButton, moveGroup.transform, new Vector3(0.078f, -0.028f, ButtonZ),
+                new Vector2(0.148f, 0.040f), VRMenuTheme.ButtonStyle.Neutral, font, 0.090f);
+
+            resetStyle = PlaceButton(resetPosition, moveGroup.transform, new Vector3(0f, -0.072f, ButtonZ),
+                new Vector2(0.304f, 0.034f), VRMenuTheme.ButtonStyle.Neutral, font, 0.086f);
+
+            // --- World tab ---
+            bool hasWorldState = worldStateButton != null && worldState != null;
+            if (hasWorldState)
+            {
+                worldsStyle = PlaceButton(worldsButton, worldGroup.transform, new Vector3(-0.078f, 0.012f, ButtonZ),
+                    new Vector2(0.148f, 0.050f), VRMenuTheme.ButtonStyle.AccentBlue, font, 0.092f);
+                worldStateStyle = PlaceButton(worldStateButton, worldGroup.transform, new Vector3(0.078f, 0.012f, ButtonZ),
+                    new Vector2(0.148f, 0.050f), VRMenuTheme.ButtonStyle.PrimaryAmber, font, 0.092f);
+            }
+            else
+            {
+                worldsStyle = PlaceButton(worldsButton, worldGroup.transform, new Vector3(0f, 0.012f, ButtonZ),
+                    new Vector2(0.240f, 0.050f), VRMenuTheme.ButtonStyle.AccentBlue, font, 0.095f);
+            }
+            helpStyle = PlaceButton(helpButton, worldGroup.transform, new Vector3(0f, -0.048f, ButtonZ),
+                new Vector2(0.200f, 0.036f), VRMenuTheme.ButtonStyle.Neutral, font, 0.085f);
+        }
+
+        static GameObject CreateGroup(Transform parent, string name, int layer)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.layer = layer;
+            return go;
+        }
+
+        static VRStyledButton CreateTabButton(Transform parent, GameObject template, string name, string label,
+                                              Vector3 pos, TMP_FontAsset font, int layer, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = Instantiate(template, parent);
+            go.name = name;
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
+            SceneLayers.SetLayerRecursively(go, layer);
+            var btn = go.GetComponent<PressableButton>();
+            if (btn != null)
+            {
+                btn.OnClicked.RemoveAllListeners();
+                btn.OnClicked.AddListener(onClick);
+            }
+            var styled = VRMenuTheme.StyleButton(btn, new Vector2(0.072f, 0.028f),
+                VRMenuTheme.ButtonStyle.TabIdle, font, fontSize: 0.078f, radius: 0.007f);
+            styled?.SetLabel(label);
+            return styled;
+        }
+
+        static VRStyledButton PlaceButton(PressableButton btn, Transform group, Vector3 localPos, Vector2 size,
+                                          VRMenuTheme.ButtonStyle style, TMP_FontAsset font, float fontSize)
+        {
+            if (btn == null) return null;
+            btn.transform.SetParent(group, false);
+            btn.transform.localPosition = localPos;
+            btn.transform.localRotation = Quaternion.identity;
+            btn.transform.localScale = Vector3.one;
+            return VRMenuTheme.StyleButton(btn, size, style, font, fontSize);
+        }
+
+        public void SelectTab(Tab tab)
+        {
+            activeTab = tab;
+            if (directGroup != null) directGroup.SetActive(tab == Tab.Direct);
+            if (moveGroup != null) moveGroup.SetActive(tab == Tab.Move);
+            if (worldGroup != null) worldGroup.SetActive(tab == Tab.World);
+
+            tabDirectStyle?.SetStyle(tab == Tab.Direct ? VRMenuTheme.ButtonStyle.TabActive : VRMenuTheme.ButtonStyle.TabIdle);
+            tabMoveStyle?.SetStyle(tab == Tab.Move ? VRMenuTheme.ButtonStyle.TabActive : VRMenuTheme.ButtonStyle.TabIdle);
+            tabWorldStyle?.SetStyle(tab == Tab.World ? VRMenuTheme.ButtonStyle.TabActive : VRMenuTheme.ButtonStyle.TabIdle);
         }
 
         void Update()
         {
             bool miniOn = miniatureTool != null && miniatureTool.IsActive;
             bool holding = tool.IsHolding || (miniatureTool != null && miniatureTool.IsHolding);
-            SetLabel(newCamera, holding ? "Cancel camera" : "New camera");
-            SetLabel(save, Time.time - savedAt < 2f ? "Saved" : "Save");
-            SetLabel(speed, $"Speed: {shot.speed}");
-            SetLabel(generate, shot.IsBusy ? "Rendering..." : "Generate");
-            SetLabel(shotsButton, shot.IsWatching ? "Stop video" : shot.IsRiding ? "Stop ride"
-                                  : shots.IsOpen ? "Close shots" : "Shots");
-            SetLabel(helpButton, help.IsOpen ? "Close help" : "Help");
+            bool busy = shot != null && shot.IsBusy;
+            bool watching = shot != null && shot.IsWatching;
+            bool riding = shot != null && shot.IsRiding;
+            bool shotsOpen = shots != null && shots.IsOpen;
+
+            if ((wasRendering && !busy) || (wasShotsOpen && !shotsOpen))
+                RefreshShotCount();
+            wasRendering = busy;
+            wasShotsOpen = shotsOpen;
+
+            // Live status pill in the top-right corner.
+            if (statusChipText != null)
+            {
+                int cams = tool.Cameras.Count;
+                string chip = watching ? "Watch"
+                            : riding ? "Ride"
+                            : miniOn ? "Mini"
+                            : cams == 1 ? "1 cam" : $"{cams} cams";
+                if (statusChipText.text != chip) statusChipText.text = chip;
+            }
+
+            // Direct tab labels & styles.
+            string speedShort = shot.speed == ShotRenderer.Speed.Medium ? "Med" : shot.speed.ToString();
+            newCamStyle?.SetStyle(holding ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.PrimaryAmber);
+            SetLabel(newCamera, holding
+                ? "Cancel camera"
+                : "+ New camera\n<size=66%>Pinch to place</size>");
+
+            genStyle?.SetStyle(busy ? VRMenuTheme.ButtonStyle.Neutral : VRMenuTheme.ButtonStyle.PrimaryTeal);
+            SetLabel(generate, busy
+                ? "Rendering..."
+                : $"Generate shot\n<size=66%>{shot.speed} · {shot.fps} fps</size>");
+
+            bool justSaved = Time.time - savedAt < 2f;
+            saveStyle?.SetStyle(justSaved ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.Neutral);
+            SetLabel(save, justSaved ? "Saved" : "Save");
+
+            SetLabel(speed, $"Speed: {speedShort}");
+
+            bool clearArmed = Time.time - clearArmedAt < 3f;
+            SetLabel(clear, clearArmed ? "Confirm clear" : "Clear all");
+
+            bool stopAction = watching || riding;
+            shotsStyle?.SetStyle(stopAction || shotsOpen ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.AccentBlue);
+            SetLabel(shotsButton, watching ? "Stop video"
+                                : riding ? "Stop ride"
+                                : shotsOpen ? "Close shots"
+                                : cachedShotCount > 0 ? $"Shots ({cachedShotCount})" : "Shots");
+
+            // Move tab labels & styles.
             SetLabel(resetPosition, miniOn ? "Reset mini" : "Reset position");
-            if (worldsButton != null && worlds != null) SetLabel(worldsButton, worlds.IsOpen ? "Close worlds" : "Worlds");
-            if (worldStateButton != null && worldState != null)
-                SetLabel(worldStateButton, worldState.IsOpen ? "Close state" : "World state");
+            if (miniatureButton != null && miniatureTool != null)
+            {
+                miniStyle?.SetStyle(miniOn ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.Neutral);
+                SetLabel(miniatureButton, miniOn ? "Exit mini" : "Miniature");
+            }
+            if (roofCutButton != null && miniatureTool != null)
+            {
+                roofCutButton.enabled = miniOn;
+                roofStyle?.SetStyle(miniOn && miniatureTool.CeilingCutEnabled
+                    ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.Neutral);
+                SetLabel(roofCutButton, !miniOn ? "Roof cut"
+                                      : miniatureTool.CeilingCutEnabled ? "Roof: Cut" : "Roof: Full");
+            }
             if (jumpButton != null && jumpTool != null)
             {
                 jumpButton.enabled = !miniOn;
+                bool jumpActive = jumpTool.IsAiming || jumpTool.IsJumping;
+                jumpStyle?.SetStyle(jumpActive ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.Neutral);
                 SetLabel(jumpButton, jumpTool.IsAiming ? "Cancel jump" : jumpTool.IsJumping ? "Jumping..." : "Jump");
             }
             if (fallButton != null && jumpTool != null)
             {
                 fallButton.enabled = !miniOn;
+                bool fallActive = jumpTool.IsFalling;
+                fallStyle?.SetStyle(fallActive ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.Neutral);
                 SetLabel(fallButton, jumpTool.IsFalling ? "Falling..."
                                      : Time.time - onGroundAt < 1.5f ? "On ground" : "Fall");
             }
-            if (miniatureButton != null && miniatureTool != null)
-                SetLabel(miniatureButton, miniOn ? "Exit mini" : "Miniature");
-            if (roofCutButton != null && miniatureTool != null)
+
+            // World tab labels & styles.
+            if (worldsButton != null && worlds != null)
             {
-                roofCutButton.enabled = miniOn;
-                SetLabel(roofCutButton, !miniOn ? "Roof cut"
-                                      : miniatureTool.CeilingCutEnabled ? "Roof: Cut" : "Roof: Full");
+                worldsStyle?.SetStyle(worlds.IsOpen ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.AccentBlue);
+                SetLabel(worldsButton, worlds.IsOpen ? "Close worlds" : "Worlds\n<size=66%>Switch scene</size>");
+            }
+            if (worldStateButton != null && worldState != null)
+            {
+                worldStateStyle?.SetStyle(worldState.IsOpen ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.PrimaryAmber);
+                SetLabel(worldStateButton, worldState.IsOpen ? "Close state" : "World state\n<size=66%>Lat/Lon · Gravity</size>");
+            }
+            if (helpButton != null && help != null)
+            {
+                helpStyle?.SetStyle(help.IsOpen ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.Neutral);
+                SetLabel(helpButton, help.IsOpen ? "Close guide" : "Controls guide");
             }
         }
 
@@ -166,8 +428,8 @@ namespace VRDirector
         void CloseAll(Component except = null)
         {
             if (shot != null) shot.DismissNotice();
-            if (except != help) help.Close();
-            if (except != shots) shots.Close();
+            if (help != null && except != help) help.Close();
+            if (shots != null && except != shots) shots.Close();
             if (worlds != null && except != worlds) worlds.Close();
             if (worldState != null && except != worldState) worldState.Close();
         }
@@ -175,6 +437,9 @@ namespace VRDirector
         /// <summary>Sets the text of an MRTK text button (not its icon glyph).</summary>
         public static void SetLabel(Component button, string text)
         {
+            if (button == null) return;
+            var styled = button.GetComponent<VRStyledButton>();
+            if (styled != null) { styled.SetLabel(text); return; }
             var label = button.GetComponentsInChildren<TMP_Text>(true)
                 .FirstOrDefault(t => !t.gameObject.name.Contains("Icon"));
             if (label != null && label.text != text) label.text = text;
