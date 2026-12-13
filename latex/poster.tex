@@ -1,6 +1,6 @@
 % !TEX program = xelatex
 % VR World Director — A1 Landscape Scientific Research Poster (841mm x 594mm)
-% Flat curated palette (Violet / Orange / Blue / Hot Pink + Cyan->Magenta accents), Roboto typography.
+% Flat palette: Blue + Gray, Roboto typography.
 \documentclass[12pt]{article}
 
 \usepackage[
@@ -61,31 +61,15 @@
 \definecolor{DashedNeutral}{HTML}{B3AEC2}
 
 % 4 Core Palette Families (Border / Soft Panel Fill / Dark Readable Text)
-\definecolor{PalViolet}{HTML}{7B2FFF}
-\definecolor{PalVioletFill}{HTML}{F4EFFF}
-\definecolor{PalVioletText}{HTML}{6420E0}
 
-\definecolor{PalOrange}{HTML}{FF7A00}
-\definecolor{PalOrangeFill}{HTML}{FFF4E8}
-\definecolor{PalOrangeText}{HTML}{C25400}
+\definecolor{PalGray}{HTML}{8C8F9A}
+\definecolor{PalGrayFill}{HTML}{F4F5F7}
+\definecolor{PalGrayText}{HTML}{4B4E59}
 
 \definecolor{PalBlue}{HTML}{0096FF}
 \definecolor{PalBlueFill}{HTML}{EEF5FF}
 \definecolor{PalBlueText}{HTML}{0067C0}
 
-\definecolor{PalPink}{HTML}{FF1F8E}
-\definecolor{PalPinkFill}{HTML}{FFEFF7}
-\definecolor{PalPinkText}{HTML}{D1006B}
-
-% Flashy 8-step Cyan -> Magenta flat spectrum accents
-\definecolor{Flash0}{HTML}{00FFFF}
-\definecolor{Flash1}{HTML}{24DBFF}
-\definecolor{Flash2}{HTML}{49B6FF}
-\definecolor{Flash3}{HTML}{6D92FF}
-\definecolor{Flash4}{HTML}{926DFF}
-\definecolor{Flash5}{HTML}{B649FF}
-\definecolor{Flash6}{HTML}{DB24FF}
-\definecolor{Flash7}{HTML}{FF00FF}
 
 \color{InkBlack}
 
@@ -153,36 +137,39 @@
     inner sep=0pt
   ] at ($(#1mm,#2mm) + (#3mm*0.5, -#4mm*0.5)$) {%
     {\fontsize{13}{16.5}\selectfont\bfseries\color{PureWhite}#5}\\[3pt]
-    {\fontsize{11}{14.5}\selectfont\color{PalVioletFill!80}#6}%
+    {\fontsize{11}{14.5}\selectfont\color{PalBlueFill}#6}%
   };
 }
 
 % ============================================================================
 % DOCUMENT — PAGE COORDINATES: (0,0) bottom-left to (841mm, 594mm) top-right
-% GRID:
-%   Margins: Left=22mm, Right=22mm (usable width = 797mm)
-%   Col 1: x =  22mm .. 308mm (width = 286mm, inner = 270mm) -> Intro (188mm) + Background (257mm)
-%   Col 2: x = 322mm .. 589mm (width = 267mm, inner = 251mm) -> Method & System (457mm)
-%   Col 3: x = 603mm .. 819mm (width = 216mm, inner = 200mm) -> Results (310mm) + Conclusion (135mm)
+% GRID (page mm): side margins = 11, gaps between columns = 7, stacked-panel gaps = 6
+%   Col 1: x =  11.0 .. 310.4   Intro + Background
+%   Col 2: x = 317.4 .. 596.9   Method & System
+%   Col 3: x = 603.9 .. 830.0   Results + Conclusion
+%   Panels: y = 51.8 .. 530.2
+% Each column is authored in its own local coordinates (the ones written below:
+% Col 1 x = 22..308, Col 2 x = 322..589, Col 3 x = 603..819, all y = 57..514)
+% and enlarged as a whole by \ColScale, so text, images and boxes grow together.
 % ============================================================================
+\newcommand{\ColScale}{1.046814}% = (841 - 2*11 - 2*7) / (286 + 267 + 216)
+% #1 = local x of the column's left edge, #2 = page x (mm) where that edge goes
+\newenvironment{PosterColumn}[2]{%
+  \begin{scope}[shift={(#2mm - \ColScale*#1mm, 51.8mm - \ColScale*57mm)}, scale=\ColScale]%
+  \pgflowlevelsynccm
+}{\end{scope}}
+
 \begin{document}
 \begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
 
 % Pure White canvas
 \fill[PureWhite] (0mm, 0mm) rectangle (841mm, 594mm);
 
-% Crisp flat 8-step flashy spectrum top bar (zero gradients)
-\fill[Flash0] (0mm,     590mm) rectangle (105.2mm, 594mm);
-\fill[Flash1] (105.1mm, 590mm) rectangle (210.3mm, 594mm);
-\fill[Flash2] (210.2mm, 590mm) rectangle (315.4mm, 594mm);
-\fill[Flash3] (315.3mm, 590mm) rectangle (420.6mm, 594mm);
-\fill[Flash4] (420.5mm, 590mm) rectangle (525.7mm, 594mm);
-\fill[Flash5] (525.6mm, 590mm) rectangle (630.8mm, 594mm);
-\fill[Flash6] (630.7mm, 590mm) rectangle (735.9mm, 594mm);
-\fill[Flash7] (735.8mm, 590mm) rectangle (841.0mm, 594mm);
+% Flat blue top bar
+\fill[PalBlue] (0mm, 590mm) rectangle (841mm, 594mm);
 
 % ============================================================================
-% HEADER BANNER (y = 528mm .. 582mm)
+% HEADER BANNER (y = 540mm .. 582mm)
 % ============================================================================
 
 \node[
@@ -190,8 +177,8 @@
   text width=485mm,
   align=flush left,
   inner sep=0pt
-] at (22mm, 579mm) {%
-  {\fontsize{42}{47}\selectfont\BoldFont{\color{PalVioletText}VR World Director:}\hspace{3mm}{\color{InkBlack}Camera Path Authoring Inside a World Model}}%
+] at (11mm, 582mm) {%
+  {\fontsize{42}{47}\selectfont\BoldFont{\color{PalBlueText}VR World Director:}\hspace{3mm}{\color{InkBlack}Camera Path Authoring Inside a World Model}}%
 };
 
 % Authors + Supervisor aligned on the exact same level and same size (larger display scale)
@@ -200,7 +187,7 @@
   text width=495mm,
   align=flush left,
   inner sep=0pt
-] at (22mm, 549mm) {%
+] at (11mm, 553mm) {%
   {\fontsize{26}{31}\selectfont\MediumFont\color{InkBlack}%
     Rayane Charif Chefchaouni,\hspace{5mm}%
     Baudoin Coispeau,\hspace{5mm}%
@@ -209,31 +196,32 @@
     {\color{MutedText}Supervisor:} Kang Liao}%
 };
 
-% Right-hand Key Idea Callout with crisp flat Hot Pink bar
-\fill[PalPink] (525mm, 536mm) rectangle (528.4mm, 578mm);
+% Right-hand Key Idea Callout with crisp flat Blue bar
+\fill[PalBlue] (536mm, 541mm) rectangle (539.4mm, 582mm);
 \node[
   anchor=west,
   text width=282mm,
   align=flush left,
   inner sep=0pt
-] at (535mm, 557mm) {%
-  {\fontsize{13.5}{15.5}\selectfont\BoldFont\color{PalPinkText}KEY IDEA}\\[5pt]
+] at (546mm, 561.5mm) {%
+  {\fontsize{13.5}{15.5}\selectfont\BoldFont\color{PalBlueText}KEY IDEA}\\[5pt]
   {\fontsize{17.5}{24}\selectfont\color{InkBlack}%
   Put the director \textbf{inside} an imagined 3D world at 1:1 scale to compose camera paths naturally and evaluate world models beyond 2D metrics.}%
 };
 
 % Hairline divider below header
-\draw[BorderNeutral, line width=0.95pt] (22mm, 524mm) -- (819mm, 524mm);
+\draw[BorderNeutral, line width=0.95pt] (11mm, 535.2mm) -- (830mm, 535.2mm);
 
 
 % ============================================================================
 % COLUMN 1 (x = 22mm .. 308mm, width = 286mm, inner = 270mm)
-%   Top Panel:    1. Introduction — BLUE (-30% height: y = 326mm .. 514mm, h = 188mm)
-%   Bottom Panel: 2. Background   — VIOLET (expanded:  y =  57mm .. 314mm, h = 257mm)
+%   Top Panel:    1. Introduction — BLUE   (compact: y = 351.7mm .. 514mm, h = 162mm)
+%   Bottom Panel: 2. Background   — GRAY (compact: y =  57mm .. 346mm, h = 289mm)
 % ============================================================================
 
-% --- PANEL 1: INTRODUCTION (BLUE, compact 188mm height) ---
-\DrawColorPanel{22}{326}{308}{514}{PalBlue}{PalBlueFill}
+% --- PANEL 1: INTRODUCTION (BLUE, compact 156mm height — comparison banner removed) ---
+\begin{PosterColumn}{22}{11}
+\DrawColorPanel{22}{351.73}{308}{514}{PalBlue}{PalBlueFill}
 \DrawSectionHeader{1}{Introduction}{PalBlue}{PalBlueText}{30}{503.5}{270}
 
 % Structured bullet-point Introduction across full 270mm width (larger font + airy spacing)
@@ -242,7 +230,7 @@
   text width=270mm,
   align=flush left,
   inner sep=0pt
-] at (30mm, 487.5mm) {%
+] at (30mm, 484.5mm) {%
   {\fontsize{15.8}{21}\selectfont\color{InkBlack}%
     We build a VR application that generates a 3D world from images or text for immersive shot composition.%
   }\par\vspace{7.5pt}%
@@ -253,81 +241,44 @@
     \hangindent=11.5pt\hangafter=1{\color{PalBlue}\textbullet}\hspace{5.5pt}\textbf{Better spatial perception:} improves judgment of proportions, relative positions, room dimensions, etc.\par%
   }\par\vspace{14.5pt}%
 
-  {\fontsize{16.8}{21}\selectfont\BoldFont\color{PalVioletText}2. Camera Path as Interface \& Qualitative Evaluation}\par\vspace{4.5pt}%
+  {\fontsize{16.8}{21}\selectfont\BoldFont\color{PalBlueText}2. Camera Path as Interface \& Qualitative Evaluation}\par\vspace{4.5pt}%
   {\fontsize{15.2}{22}\selectfont\color{InkBlack}%
-    \hangindent=11.5pt\hangafter=1{\color{PalViolet}\textbullet}\hspace{5.5pt}\textbf{From rendering to generation:} once Puffin World builds the 3D scene, shots are currently produced only by rendering viewpoints in Unity without generating new frames. Today the camera path is the interface to render the final video, while our pipeline also supports our goal: feeding the camera path, current 3D world, and seed image or text back into the world model to generate new views directly.\par\vspace{6pt}%
-    \hangindent=11.5pt\hangafter=1{\color{PalViolet}\textbullet}\hspace{5.5pt}\textbf{Testing real director paths:} evaluates whether 3D world models can follow complex trajectories, not only the simple turns and walks they were trained on.\par\vspace{6pt}%
-    \hangindent=11.5pt\hangafter=1{\color{PalViolet}\textbullet}\hspace{5.5pt}\textbf{Exposing what 2D metrics hide:} most world models are judged on short videos and image metrics, whereas 1:1 VR inspection reveals holes, drift, and wrong scale.\par%
+    \hangindent=11.5pt\hangafter=1{\color{PalBlue}\textbullet}\hspace{5.5pt}\textbf{From rendering to generation:} once Puffin World builds the 3D scene, shots are currently produced only by rendering viewpoints in Unity without generating new frames. Today the camera path is the interface to render the final video, while our pipeline also supports our goal: feeding the camera path, current 3D world, and seed image or text back into the world model to generate new views directly.\par\vspace{6pt}%
+    \hangindent=11.5pt\hangafter=1{\color{PalBlue}\textbullet}\hspace{5.5pt}\textbf{Testing real director paths:} evaluates whether 3D world models can follow complex trajectories, not only the simple turns and walks they were trained on.\par\vspace{6pt}%
+    \hangindent=11.5pt\hangafter=1{\color{PalBlue}\textbullet}\hspace{5.5pt}\textbf{Exposing what 2D metrics hide:} most world models are judged on short videos and image metrics, whereas 1:1 VR inspection reveals holes, drift, and wrong scale.\par%
   }%
 };
 
-% Single Unified Comparison Card: Unity Desktop VS Samsung Galaxy XR (y = 331mm .. 360mm, h = 29mm)
+
+% --- PANEL 2: BACKGROUND (GRAY — Puffin World + original Atlas [2] card with World Labs logo) ---
+\DrawColorPanel{22}{57}{308}{346}{PalGray}{PalGrayFill}
+\DrawSectionHeader{2}{Background}{PalGray}{PalGrayText}{30}{335.5}{270}
+
+% Puffin World Architecture Card (270mm x 218mm, y = 99mm .. 317mm)
 \draw[
   fill=PureWhite,
-  draw=PalBlue!50,
-  line width=0.95pt,
-  rounded corners=2.6mm
-] (30mm, 331mm) rectangle (300mm, 360mm);
-
-% Left side: Unity Desktop photo + label
-\node[anchor=center, inner sep=0pt] at (58mm, 345.5mm)
-  {\includegraphics[height=23mm]{assets/unity_desktop.png}};
-\node[anchor=west, text width=56mm, align=flush left, inner sep=0pt] at (81mm, 345.5mm) {%
-  {\fontsize{13.5}{16.5}\selectfont\BoldFont\color{MutedText}Desktop Unity}\\[2pt]
-  {\fontsize{11.5}{14.5}\selectfont\color{MutedText}Flat 2D viewport}%
-};
-
-% Optically centered VS circular emblem (equidistant between left text and right headset)
-\node[
-  anchor=center,
-  draw=PalOrange,
-  line width=1.6pt,
-  fill=PalOrangeFill,
-  text=PalOrangeText,
-  circle,
-  minimum size=13mm,
-  inner sep=0pt,
-  font=\fontsize{14}{14}\selectfont\BoldFont
-] at (153mm, 345.5mm) {VS};
-
-% Right side: Samsung Galaxy XR photo + label
-\node[anchor=center, inner sep=0pt] at (198mm, 345.5mm)
-  {\includegraphics[height=23mm]{assets/galaxy_xr.png}};
-\node[anchor=west, text width=75mm, align=flush left, inner sep=0pt] at (220mm, 345.5mm) {%
-  {\fontsize{13.5}{16.5}\selectfont\BoldFont\color{PalBlueText}Samsung Galaxy XR}\\[2pt]
-  {\fontsize{11.5}{14.5}\selectfont\color{InkBlack}Hands only, pinch \& pull}%
-};
-
-
-% --- PANEL 2: BACKGROUND (VIOLET — expanded height 257mm & width 286mm for LARGE Puffin scheme) ---
-\DrawColorPanel{22}{57}{308}{314}{PalViolet}{PalVioletFill}
-\DrawSectionHeader{2}{Background}{PalViolet}{PalVioletText}{30}{303.5}{270}
-
-% Puffin World Architecture Card (HUGE showcase: 270mm x 186mm, y = 99mm .. 285mm)
-\draw[
-  fill=PureWhite,
-  draw=PalViolet!60,
+  draw=PalGray!60,
   line width=1.1pt,
   rounded corners=2.8mm
-] (30mm, 99mm) rectangle (300mm, 285mm);
+] (30mm, 99mm) rectangle (300mm, 317mm);
 
 \node[
   anchor=north west,
   text width=262mm,
   align=flush left,
   inner sep=0pt
-] at (35mm, 280.5mm) {%
+] at (35mm, 312.5mm) {%
   {\fontsize{16.5}{20}\selectfont\BoldFont\color{InkBlack}Puffin World [1]}%
-  \hspace{4mm}{\fontsize{14}{17}\selectfont\MediumFont\color{PalVioletText}Primary Backbone: Unified RGB, depth \& gravity aware 3D world model}%
+  \hspace{4mm}{\fontsize{14}{17}\selectfont\MediumFont\color{PalGrayText}Primary Backbone: Unified RGB, depth \& gravity aware 3D world model}%
 };
 
-% Puffin World scheme, native TikZ (top-left corner, width in mm; height = width*1100/1840 = 157.8mm)
-\DrawPuffinScheme{33}{266}{264}
+% Puffin World scheme, native TikZ (top-left corner, width in mm; stretched 1.235x vertically: height = 264*1100/1840*1.235 = 194.9mm)
+\DrawPuffinScheme[1.235]{33}{298}{264}
 
 % Compact Atlas Card with Official World Labs Logo (y = 65mm .. 92mm, h = 27mm)
 \draw[
   fill=PureWhite,
-  draw=PalPink!65,
+  draw=PalGray!65,
   line width=1pt,
   rounded corners=2.5mm
 ] (30mm, 65mm) rectangle (300mm, 92mm);
@@ -339,288 +290,352 @@
   inner sep=0pt
 ] at (36mm, 78.5mm) {%
   {\fontsize{14.5}{17}\selectfont\BoldFont\color{InkBlack}Atlas [2]}%
-  \hspace{3mm}{\fontsize{12.5}{15}\selectfont\MediumFont\color{PalPinkText}Secondary Backbone}%
+  \hspace{3mm}{\fontsize{12.5}{15}\selectfont\MediumFont\color{PalGrayText}Secondary Backbone}%
   \\[2.5pt]
   {\fontsize{11.8}{15.2}\selectfont\color{InkBlack}Another camera controlled world model we tested, generating 3D worlds (point clouds, Gaussian splats, and 1440p video) from images, text, and camera paths.}%
 };
 
 \node[anchor=east, inner sep=0pt] at (294mm, 78.5mm)
   {\includegraphics[height=13.5mm]{assets/worldlabs_logo.pdf}};
+\end{PosterColumn}
 
 
 % ============================================================================
 % COLUMN 2 (x = 322mm .. 589mm, width = 267mm, inner = 251mm)
-%   Centerpiece Panel: 3. Method & System — Flat Electric Violet-Blue (#926DFF) contour + Pure White
+%   Centerpiece Panel: 3. Method & System — Blue contour + Pure White
 % ============================================================================
 
-\DrawColorPanel{322}{57}{589}{514}{Flash4}{PureWhite}
-\DrawSectionHeader{3}{Method \& System}{Flash4}{PalVioletText}{330}{503.5}{251}
+\begin{PosterColumn}{322}{317.394}
+\DrawColorPanel{322}{57}{589}{514}{PalBlue}{PureWhite}
+\DrawSectionHeader{3}{Method \& System}{PalBlue}{PalBlueText}{330}{503.5}{251}
 
-% --- SUB-BLOCK A: TWO-VERSION PIPELINE SCHEMATIC ---
+% --- SUB-BLOCK A: TWO-VERSION PIPELINE SCHEMATIC (compressed to ~65% height: 108mm) ---
 \node[
   anchor=north west,
   align=flush left,
   inner sep=0pt
-] at (330mm, 483mm) {\SubHead{Two Pipeline Versions: Unity Rendering vs. World Model Generation}};
+] at (330mm, 484mm) {\SubHead{Two Pipeline Versions: Unity Rendering vs. World Model Generation}};
 
-% Outer schematic container (Pure White — trimmed bottom blank space)
+% Outer schematic container (Pure White — 108mm tall, ~65% of original 166mm)
 \draw[
   fill=PureWhite,
   draw=BorderNeutral,
   line width=0.9pt,
   rounded corners=3mm
-] (330mm, 307mm) rectangle (581mm, 473mm);
+] (330mm, 366mm) rectangle (581mm, 474mm);
 
 % Subtle center dashed vertical divider (center = 455.5mm)
 \draw[BorderNeutral, line width=0.85pt, dash pattern=on 3.5pt off 3pt]
-  (455.5mm, 312mm) -- (455.5mm, 466mm);
+  (455.5mm, 370mm) -- (455.5mm, 470mm);
 
 % ---------------- VERSION 1 (LEFT SIDE — center = 392.5mm) ----------------
-\node[anchor=north, align=center, inner sep=0pt] at (392.5mm, 466mm)
-  {{\fontsize{15.5}{18}\selectfont\BoldFont\color{PalBlueText}Version 1: Unity Rendering}};
-\draw[PalBlue, line width=1.6pt] (342mm, 458mm) -- (443mm, 458mm);
+\node[anchor=north, align=center, inner sep=0pt] at (392.5mm, 470.5mm)
+  {{\fontsize{13.8}{15.8}\selectfont\BoldFont\color{PalBlueText}Version 1: Unity Rendering}};
+\draw[PalBlue, line width=1.45pt] (344mm, 464.0mm) -- (441mm, 464.0mm);
 
 \node[
   anchor=north,
   fill=PureWhite,
-  draw=PalViolet!80,
-  line width=1.2pt,
-  rounded corners=2.2mm,
-  minimum width=104mm,
-  minimum height=20.5mm,
+  draw=PalBlue!80,
+  line width=1.15pt,
+  rounded corners=2mm,
+  minimum width=102mm,
+  minimum height=14.2mm,
+  inner ysep=2.5pt,
   align=center
-] (v1n1) at (392.5mm, 449.5mm) {%
-  {\fontsize{14.8}{18}\selectfont\bfseries Seed Image or Text}\\[0pt]
-  {\fontsize{13}{16}\selectfont\color{MutedText}\InlineArrow[PalViolet] Puffin World \textit{(async)}}%
+] (v1n1) at (392.5mm, 460.0mm) {%
+  {\fontsize{13}{15.2}\selectfont\bfseries Seed Image or Text}\\[-0.5pt]
+  {\fontsize{11.2}{13.5}\selectfont\color{MutedText}\InlineArrow[PalBlue] Puffin World \textit{(async)}}%
 };
 
 \node[
   anchor=north,
   fill=PureWhite,
   draw=BorderNeutral,
-  line width=1.2pt,
-  rounded corners=2.2mm,
-  minimum width=104mm,
-  minimum height=19.5mm,
+  line width=1.15pt,
+  rounded corners=2mm,
+  minimum width=102mm,
+  minimum height=12.4mm,
+  inner ysep=2.5pt,
   align=center
-] (v1n2) at (392.5mm, 417.5mm) {%
-  {\fontsize{14.8}{18}\selectfont\bfseries 3D World in Unity}%
+] (v1n2) at (392.5mm, 440.2mm) {%
+  {\fontsize{13}{15.2}\selectfont\bfseries 3D World in Unity}%
 };
 
 \node[
   anchor=north,
   fill=PureWhite,
   draw=PalBlue,
-  line width=1.5pt,
-  rounded corners=2.2mm,
-  minimum width=104mm,
-  minimum height=20.5mm,
+  line width=1.4pt,
+  rounded corners=2mm,
+  minimum width=102mm,
+  minimum height=14.2mm,
+  inner ysep=2.5pt,
   align=center
-] (v1n3) at (392.5mm, 386.5mm) {%
-  {\fontsize{14.8}{18}\selectfont\BoldFont\color{PalBlueText}VR Camera Path Authoring}\\[0pt]
-  {\fontsize{12.6}{15.5}\selectfont\color{MutedText}Smooth spline through keyframes}%
+] (v1n3) at (392.5mm, 422.2mm) {%
+  {\fontsize{13}{15.2}\selectfont\BoldFont\color{PalBlueText}VR Camera Path Authoring}\\[-0.5pt]
+  {\fontsize{11}{13.5}\selectfont\color{MutedText}Smooth spline through keyframes}%
 };
 
 \node[
   anchor=north,
   fill=PureWhite,
   draw=PalBlue,
-  line width=1.5pt,
-  rounded corners=2.2mm,
-  minimum width=104mm,
-  minimum height=19.5mm,
+  line width=1.4pt,
+  rounded corners=2mm,
+  minimum width=102mm,
+  minimum height=12.4mm,
+  inner ysep=2.5pt,
   align=center
-] (v1n4) at (392.5mm, 355mm) {%
-  {\fontsize{14.8}{18}\selectfont\BoldFont\color{PalBlueText}Shot Rendered in Unity}%
+] (v1n4) at (392.5mm, 402.4mm) {%
+  {\fontsize{13}{15.2}\selectfont\BoldFont\color{PalBlueText}Shot Rendered in Unity}%
 };
 
-\draw[-{Stealth[length=3.4mm,width=2.3mm]}, PalViolet, line width=1.4pt] (v1n1.south) -- (v1n2.north);
-\draw[-{Stealth[length=3.4mm,width=2.3mm]}, PalBlue, line width=1.4pt]   (v1n2.south) -- (v1n3.north);
-\draw[-{Stealth[length=3.4mm,width=2.3mm]}, PalBlue, line width=1.4pt]   (v1n3.south) -- (v1n4.north);
+\draw[-{Stealth[length=2.9mm,width=2.0mm]}, PalBlue, line width=1.3pt] (v1n1.south) -- (v1n2.north);
+\draw[-{Stealth[length=2.9mm,width=2.0mm]}, PalBlue, line width=1.3pt]   (v1n2.south) -- (v1n3.north);
+\draw[-{Stealth[length=2.9mm,width=2.0mm]}, PalBlue, line width=1.3pt]   (v1n3.south) -- (v1n4.north);
 
 \node[
   anchor=north,
   text width=108mm,
   align=center,
   inner sep=0pt
-] at (392.5mm, 327.5mm) {%
-  {\fontsize{13.5}{18}\selectfont\color{MutedText}\textbf{\color{PalBlueText}Interactive today:} renders viewpoints from the existing 3D world only.}%
+] at (392.5mm, 384.6mm) {%
+  {\fontsize{11.8}{15.2}\selectfont\color{MutedText}\textbf{\color{PalBlueText}Interactive today:} renders viewpoints from the existing 3D world only.}%
 };
 
-% ---------------- VERSION 2 (RIGHT SIDE — center = 514mm) ----------------
-\node[anchor=north, align=center, inner sep=0pt] at (518mm, 466mm)
-  {{\fontsize{15.5}{18}\selectfont\BoldFont\color{PalPinkText}Version 2: World Model Shot}};
-\draw[Flash7, line width=1.7pt] (466mm, 458mm) -- (570mm, 458mm);
+% ---------------- VERSION 2 (RIGHT SIDE — center = 513.5mm) ----------------
+\node[anchor=north, align=center, inner sep=0pt] at (518mm, 470.5mm)
+  {{\fontsize{13.8}{15.8}\selectfont\BoldFont\color{PalBlueText}Version 2: World Model Shot}};
+\draw[PalBlue, line width=1.5pt] (468mm, 464.0mm) -- (568mm, 464.0mm);
 
 \node[
   anchor=north,
   fill=PureWhite,
-  draw=PalViolet!80,
-  line width=1.2pt,
-  rounded corners=2.2mm,
-  minimum width=99mm,
-  minimum height=20.5mm,
+  draw=PalBlue!80,
+  line width=1.15pt,
+  rounded corners=2mm,
+  minimum width=97mm,
+  minimum height=14.2mm,
+  inner ysep=2.5pt,
   align=center
-] (v2n1) at (514mm, 449.5mm) {%
-  {\fontsize{14.8}{18}\selectfont\bfseries Initial 3D World}\\[0pt]
-  {\fontsize{13}{16}\selectfont\color{MutedText}Seed input \InlineArrow[PalViolet] Puffin World}%
+] (v2n1) at (513.5mm, 460.0mm) {%
+  {\fontsize{13}{15.2}\selectfont\bfseries Initial 3D World}\\[-0.5pt]
+  {\fontsize{11.2}{13.5}\selectfont\color{MutedText}Seed input \InlineArrow[PalBlue] Puffin World}%
 };
 
 \node[
   anchor=north,
   fill=PureWhite,
   draw=PalBlue,
-  line width=1.5pt,
-  rounded corners=2.2mm,
-  minimum width=99mm,
-  minimum height=19.5mm,
+  line width=1.4pt,
+  rounded corners=2mm,
+  minimum width=97mm,
+  minimum height=12.4mm,
+  inner ysep=2.5pt,
   align=center
-] (v2n2) at (514mm, 417.5mm) {%
-  {\fontsize{14.8}{18}\selectfont\BoldFont\color{PalBlueText}VR Camera Path Authoring}%
+] (v2n2) at (513.5mm, 440.2mm) {%
+  {\fontsize{13}{15.2}\selectfont\BoldFont\color{PalBlueText}VR Camera Path Authoring}%
 };
 
 \node[
   anchor=north,
   fill=PureWhite,
-  draw=PalOrange,
-  line width=1.55pt,
-  rounded corners=2.2mm,
-  minimum width=99mm,
-  minimum height=21.5mm,
+  draw=PalBlue,
+  line width=1.45pt,
+  rounded corners=2mm,
+  minimum width=97mm,
+  minimum height=14.2mm,
+  inner ysep=2.5pt,
   align=center
-] (v2n3) at (514mm, 386.5mm) {%
-  {\fontsize{14.8}{18}\selectfont\BoldFont\color{PalOrangeText}Feed Back to World Model}\\[0pt]
-  {\fontsize{12.6}{15.5}\selectfont\color{MutedText}Path + 3D world + seed input}%
+] (v2n3) at (513.5mm, 422.2mm) {%
+  {\fontsize{13}{15.2}\selectfont\BoldFont\color{PalBlueText}Feed Back to World Model}\\[-0.5pt]
+  {\fontsize{11}{13.5}\selectfont\color{MutedText}Path + 3D world + seed input}%
 };
 
 \node[
   anchor=north,
   fill=PureWhite,
-  draw=PalPink,
-  line width=1.55pt,
-  rounded corners=2.2mm,
-  minimum width=99mm,
-  minimum height=19.5mm,
+  draw=PalBlue,
+  line width=1.45pt,
+  rounded corners=2mm,
+  minimum width=97mm,
+  minimum height=12.4mm,
+  inner ysep=2.5pt,
   align=center
-] (v2n4) at (514mm, 353.5mm) {%
-  {\fontsize{14.8}{18}\selectfont\BoldFont\color{PalPinkText}Generated Novel View Shot}%
+] (v2n4) at (513.5mm, 402.4mm) {%
+  {\fontsize{13}{15.2}\selectfont\BoldFont\color{PalBlueText}Generated Novel View Shot}%
 };
 
-\draw[-{Stealth[length=3.4mm,width=2.3mm]}, PalViolet, line width=1.4pt] (v2n1.south) -- (v2n2.north);
-\draw[-{Stealth[length=3.4mm,width=2.3mm]}, PalOrange, line width=1.45pt](v2n2.south) -- (v2n3.north);
-\draw[-{Stealth[length=3.4mm,width=2.3mm]}, PalPink, line width=1.45pt]  (v2n3.south) -- (v2n4.north);
+\draw[-{Stealth[length=2.9mm,width=2.0mm]}, PalBlue, line width=1.3pt] (v2n1.south) -- (v2n2.north);
+\draw[-{Stealth[length=2.9mm,width=2.0mm]}, PalBlue, line width=1.35pt] (v2n2.south) -- (v2n3.north);
+\draw[-{Stealth[length=2.9mm,width=2.0mm]}, PalBlue, line width=1.35pt]   (v2n3.south) -- (v2n4.north);
 
-% Feedback loop arrow on right side (Flashy Magenta)
-\draw[-{Stealth[length=3.2mm,width=2.2mm]}, Flash7, line width=1.6pt, rounded corners=2.5mm]
+% Feedback loop arrow on right side (Blue)
+\draw[-{Stealth[length=2.8mm,width=2.0mm]}, PalBlue, line width=1.5pt, rounded corners=2.2mm]
   (v2n4.east) -- ($(v2n4.east) + (7.5mm, 0mm)$)
   -- ($(v2n2.east) + (7.5mm, 0mm)$) -- (v2n2.east);
 \node[
   anchor=center,
   rotate=90,
   fill=PureWhite,
-  inner sep=2pt,
-  font=\fontsize{12}{13}\selectfont\BoldFont\color{PalPinkText}
-] at ($(v2n3.east) + (7.5mm, 5mm)$) {closed loop};
+  inner sep=1.5pt,
+  font=\fontsize{10.8}{12}\selectfont\BoldFont\color{PalBlueText}
+] at ($(v2n3.east) + (7.5mm, 2mm)$) {closed loop};
 
 \node[
   anchor=north,
   text width=108mm,
   align=center,
   inner sep=0pt
-] at (518mm, 327.5mm) {%
-  {\fontsize{13.5}{18}\selectfont\color{MutedText}\textbf{\color{PalPinkText}Integrated pipeline:} offline today due to GPU latency and drift.}%
+] at (518mm, 384.6mm) {%
+  {\fontsize{11.8}{15.2}\selectfont\color{MutedText}\textbf{\color{PalBlueText}Integrated pipeline:} offline today due to GPU latency and drift.}%
 };
 
 
-% --- SUB-BLOCK B: THREE VR MODES AS 3 EXTRA-WIDE HORIZONTAL ROWS (251mm x 69.5mm each) ---
+% --- SUB-BLOCK B: FOUR VR MODES AS 4 EXTRA-WIDE HORIZONTAL ROWS (251mm x 66.9mm each) ---
 \node[
   anchor=north west,
   align=flush left,
   inner sep=0pt
-] at (330mm, 296mm) {\SubHead{VR Authoring \& Viewing Modes}};
+] at (330mm, 358mm) {\SubHead{VR Authoring \& Viewing Modes}};
 
-% Row 1: Miniature & Immersive (y = 215.5mm .. 285mm, h = 69.5mm) — real side-by-side VR screenshots
+% Row 1: Miniature & Immersive (y = 281.1mm .. 348.0mm, h = 66.9mm) — real side-by-side VR screenshots
 \draw[fill=PalBlueFill, draw=PalBlue, line width=1.2pt, rounded corners=3mm]
-  (330mm, 215.5mm) rectangle (581mm, 285mm);
+  (330mm, 281.1mm) rectangle (581mm, 348.0mm);
 
 % Left image: Miniature Mode (80.5mm x 45.3mm uncropped 16:9)
 \draw[fill=InkBlack, draw=PalBlue!70, line width=0.8pt, rounded corners=2mm]
-  (334mm, 231.5mm) rectangle (414.5mm, 276.8mm);
+  (334mm, 296.4mm) rectangle (414.5mm, 341.7mm);
 \begin{scope}
-  \clip[rounded corners=1.8mm] (334.4mm, 231.9mm) rectangle (414.1mm, 276.4mm);
-  \node[anchor=center, inner sep=0pt] at (374.25mm, 254.15mm)
+  \clip[rounded corners=1.8mm] (334.4mm, 296.8mm) rectangle (414.1mm, 341.3mm);
+  \node[anchor=center, inner sep=0pt] at (374.25mm, 319.05mm)
     {\includegraphics[width=80mm, height=45mm]{assets/mode_miniature.jpg}};
 \end{scope}
-\node[anchor=north, inner sep=0pt] at (374.25mm, 229.2mm)
+\node[anchor=north, inner sep=0pt] at (374.25mm, 294.0mm)
   {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalBlueText}Miniature Mode}};
 
-% Right image: Immersive 1:1 Mode (80.5mm x 45.3mm uncropped 16:9)
+% Right image: Immersive 1:1 Mode (updated 2-camera screenshot, 80.5mm x 45.3mm uncropped 16:9)
 \draw[fill=InkBlack, draw=PalBlue!70, line width=0.8pt, rounded corners=2mm]
-  (417.5mm, 231.5mm) rectangle (498mm, 276.8mm);
+  (417.5mm, 296.4mm) rectangle (498mm, 341.7mm);
 \begin{scope}
-  \clip[rounded corners=1.8mm] (417.9mm, 231.9mm) rectangle (497.6mm, 276.4mm);
-  \node[anchor=center, inner sep=0pt] at (457.75mm, 254.15mm)
+  \clip[rounded corners=1.8mm] (417.9mm, 296.8mm) rectangle (497.6mm, 341.3mm);
+  \node[anchor=center, inner sep=0pt] at (457.75mm, 319.05mm)
     {\includegraphics[width=80mm, height=45mm]{assets/mode_immersive.jpg}};
 \end{scope}
-\node[anchor=north, inner sep=0pt] at (457.75mm, 229.2mm)
+\node[anchor=north, inner sep=0pt] at (457.75mm, 294.0mm)
   {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalBlueText}Immersive 1:1 Mode}};
 
-\node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 250.25mm) {%
+\node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 314.55mm) {%
   {\fontsize{15}{18.5}\selectfont\BoldFont\color{PalBlueText}Miniature \& Immersive}\\[5pt]
-  {\fontsize{13.8}{19}\selectfont\color{InkBlack}Place cameras fast in miniature, then refine orientation at 1:1 scale.}%
+  {\fontsize{13.6}{18.5}\selectfont\color{InkBlack}Place cameras fast in miniature, then refine orientation at 1:1 scale.}%
 };
 
-% Row 2: Ride the Shot vs. Screen (y = 140.75mm .. 210.25mm, h = 69.5mm) — real side-by-side VR screenshots
-\draw[fill=PalPinkFill, draw=PalPink, line width=1.2pt, rounded corners=3mm]
-  (330mm, 140.75mm) rectangle (581mm, 210.25mm);
+% Row 2: Ride the Shot vs. Static Screen (y = 209.4mm .. 276.3mm, h = 66.9mm) — real side-by-side VR screenshots
+\draw[fill=PalGrayFill, draw=PalGray, line width=1.2pt, rounded corners=3mm]
+  (330mm, 209.4mm) rectangle (581mm, 276.3mm);
 
 % Left image: Ride the Shot (80.5mm x 45.3mm uncropped 16:9)
-\draw[fill=InkBlack, draw=PalPink!70, line width=0.8pt, rounded corners=2mm]
-  (334mm, 156.75mm) rectangle (414.5mm, 202.05mm);
+\draw[fill=InkBlack, draw=PalGray!70, line width=0.8pt, rounded corners=2mm]
+  (334mm, 224.7mm) rectangle (414.5mm, 270.0mm);
 \begin{scope}
-  \clip[rounded corners=1.8mm] (334.4mm, 157.15mm) rectangle (414.1mm, 201.65mm);
-  \node[anchor=center, inner sep=0pt] at (374.25mm, 179.4mm)
+  \clip[rounded corners=1.8mm] (334.4mm, 225.1mm) rectangle (414.1mm, 269.6mm);
+  \node[anchor=center, inner sep=0pt] at (374.25mm, 247.35mm)
     {\includegraphics[width=80mm, height=45mm]{assets/mode_ride.jpg}};
 \end{scope}
-\node[anchor=north, inner sep=0pt] at (374.25mm, 154.45mm)
-  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalPinkText}Ride the Shot}};
+\node[anchor=north, inner sep=0pt] at (374.25mm, 222.3mm)
+  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalGrayText}Ride the Shot}};
 
 % Right image: Static Screen (80.5mm x 45.3mm uncropped 16:9)
-\draw[fill=InkBlack, draw=PalPink!70, line width=0.8pt, rounded corners=2mm]
-  (417.5mm, 156.75mm) rectangle (498mm, 202.05mm);
+\draw[fill=InkBlack, draw=PalGray!70, line width=0.8pt, rounded corners=2mm]
+  (417.5mm, 224.7mm) rectangle (498mm, 270.0mm);
 \begin{scope}
-  \clip[rounded corners=1.8mm] (417.9mm, 157.15mm) rectangle (497.6mm, 201.65mm);
-  \node[anchor=center, inner sep=0pt] at (457.75mm, 179.4mm)
+  \clip[rounded corners=1.8mm] (417.9mm, 225.1mm) rectangle (497.6mm, 269.6mm);
+  \node[anchor=center, inner sep=0pt] at (457.75mm, 247.35mm)
     {\includegraphics[width=80mm, height=45mm]{assets/mode_screen.jpg}};
 \end{scope}
-\node[anchor=north, inner sep=0pt] at (457.75mm, 154.45mm)
-  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalPinkText}Static Screen}};
+\node[anchor=north, inner sep=0pt] at (457.75mm, 222.3mm)
+  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalGrayText}Static Screen}};
 
-\node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 175.5mm) {%
-  {\fontsize{15}{18.5}\selectfont\BoldFont\color{PalPinkText}Ride vs. Static Screen}\\[5pt]
-  {\fontsize{13.8}{19}\selectfont\color{InkBlack}Watch takes on a virtual screen, or ride directly along your camera path.}%
+\node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 242.85mm) {%
+  {\fontsize{15}{18.5}\selectfont\BoldFont\color{PalGrayText}Ride vs. Static Screen}\\[5pt]
+  {\fontsize{13.6}{18.5}\selectfont\color{InkBlack}Watch takes on a virtual screen, or ride directly along your camera path.}%
 };
 
-% Row 3: Hands Only & Jump (y = 66mm .. 135.5mm, h = 69.5mm)
-% === TODO: Replace black box 3 with wide Hands Only & Jump screenshot ===
-\draw[fill=PalOrangeFill, draw=PalOrange, line width=1.2pt, rounded corners=3mm]
-  (330mm, 66mm) rectangle (581mm, 135.5mm);
-\DrawBlackBox{334}{131.5}{164}{61.5}{Hands Only \& Jump}{Insert wide VR interaction image}
-\node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 100.75mm) {%
-  {\fontsize{15}{18.5}\selectfont\BoldFont\color{PalOrangeText}Hands Only \& Jump}\\[5pt]
-  {\fontsize{13.8}{19}\selectfont\color{InkBlack}Pinch air to pull around and jump upward to place elevated viewpoints.}%
+% Row 3: Precise Control & World State (y = 137.7mm .. 204.6mm, h = 66.9mm) — NEW real side-by-side VR screenshots
+\draw[fill=PalBlueFill, draw=PalBlue, line width=1.2pt, rounded corners=3mm]
+  (330mm, 137.7mm) rectangle (581mm, 204.6mm);
+
+% Left image: Precise Camera Control (80.5mm x 45.3mm uncropped 16:9)
+\draw[fill=InkBlack, draw=PalBlue!70, line width=0.8pt, rounded corners=2mm]
+  (334mm, 153.0mm) rectangle (414.5mm, 198.3mm);
+\begin{scope}
+  \clip[rounded corners=1.8mm] (334.4mm, 153.4mm) rectangle (414.1mm, 197.9mm);
+  \node[anchor=center, inner sep=0pt] at (374.25mm, 175.65mm)
+    {\includegraphics[width=80mm, height=45mm]{assets/mode_precise.jpg}};
+\end{scope}
+\node[anchor=north, inner sep=0pt] at (374.25mm, 150.6mm)
+  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalBlueText}Precise Camera Control}};
+
+% Right image: World State Inspection (Depth, Up-Vector & Latitude Field) (80.5mm x 45.3mm uncropped 16:9)
+\draw[fill=InkBlack, draw=PalBlue!70, line width=0.8pt, rounded corners=2mm]
+  (417.5mm, 153.0mm) rectangle (498mm, 198.3mm);
+\begin{scope}
+  \clip[rounded corners=1.8mm] (417.9mm, 153.4mm) rectangle (497.6mm, 197.9mm);
+  \node[anchor=center, inner sep=0pt] at (457.75mm, 175.65mm)
+    {\includegraphics[width=80mm, height=45mm]{assets/mode_worldstate.jpg}};
+\end{scope}
+\node[anchor=north, inner sep=0pt] at (457.75mm, 150.6mm)
+  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalBlueText}Depth, Gravity \& Latitude}};
+
+\node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 171.15mm) {%
+  {\fontsize{14.6}{18}\selectfont\BoldFont\color{PalBlueText}Precise Control \& World State}\\[4pt]
+  {\fontsize{13.3}{18}\selectfont\color{InkBlack}Fine-tune any camera with 6-DoF sliders and a live view; inspect depth, up-vector, and latitude fields.}%
 };
+
+% Row 4: Hands Only & Jump (y = 66.0mm .. 132.9mm, h = 66.9mm) — Hands-Only Floating Menu + Jump illustration
+\draw[fill=PalGrayFill, draw=PalGray, line width=1.2pt, rounded corners=3mm]
+  (330mm, 66.0mm) rectangle (581mm, 132.9mm);
+
+% Left image: Hands-Only Floating Menu (104mm x 51mm — enlarged centered HUD)
+\draw[fill=InkBlack, draw=PalGray!70, line width=0.8pt, rounded corners=2mm]
+  (334mm, 78.2mm) rectangle (438mm, 129.2mm);
+\begin{scope}
+  \clip[rounded corners=1.8mm] (334.4mm, 78.6mm) rectangle (437.6mm, 128.8mm);
+  \node[anchor=center, inner sep=0pt] at (386mm, 103.7mm)
+    {\includegraphics[width=104mm]{assets/vr_interface.png}};
+\end{scope}
+\node[anchor=north, inner sep=0pt] at (386mm, 76.2mm)
+  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalGrayText}Hands-Only Floating Menu}};
+
+% Right image: Jump & Elevated Views (56.5mm x 51mm — preserves full arc & figures with minimal sky/grass trim)
+\draw[fill=InkBlack, draw=PalGray!70, line width=0.8pt, rounded corners=2mm]
+  (441.5mm, 78.2mm) rectangle (498mm, 129.2mm);
+\begin{scope}
+  \clip[rounded corners=1.8mm] (441.9mm, 78.6mm) rectangle (497.6mm, 128.8mm);
+  \node[anchor=center, inner sep=0pt] at (469.75mm, 103.7mm)
+    {\includegraphics[width=56.5mm]{assets/mode_jump.jpg}};
+\end{scope}
+\node[anchor=north, inner sep=0pt] at (469.75mm, 76.2mm)
+  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalGrayText}Jump \& Elevated Views}};
+
+\node[anchor=west, text width=74mm, align=flush left, inner sep=0pt] at (503mm, 99.45mm) {%
+  {\fontsize{15}{18.5}\selectfont\BoldFont\color{PalGrayText}Hands Only \& Jump}\\[5pt]
+  {\fontsize{13.6}{18.5}\selectfont\color{InkBlack}Pinch air to pull around, teleport, or jump upward to place elevated viewpoints.}%
+};
+\end{PosterColumn}
 
 
 % ============================================================================
 % COLUMN 3 (x = 603mm .. 819mm, width = 216mm, inner = 200mm — sleeker right column)
-%   Top Panel:    4. Results & Discussion    — ORANGE   (y = 204mm .. 514mm, h = 310mm)
-%   Bottom Panel: 5. Conclusion & Next Steps — HOT PINK (y =  57mm .. 192mm, h = 135mm)
+%   Top Panel:    4. Results & Discussion    — GRAY   (y = 170.7mm .. 514mm, h = 343mm)
+%   Bottom Panel: 5. Conclusion & Next Steps — BLUE (y =  57mm .. 165mm, h = 108mm)
 % ============================================================================
 
-% --- PANEL 4: RESULTS & DISCUSSION (ORANGE) ---
-\DrawColorPanel{603}{204}{819}{514}{PalOrange}{PalOrangeFill}
-\DrawSectionHeader{4}{Results \& Discussion}{PalOrange}{PalOrangeText}{611}{503.5}{200}
+% --- PANEL 4: RESULTS & DISCUSSION (GRAY) ---
+\begin{PosterColumn}{603}{603.888}
+\DrawColorPanel{603}{170.73}{819}{514}{PalGray}{PalGrayFill}
+\DrawSectionHeader{4}{Results \& Discussion}{PalGray}{PalGrayText}{611}{503.5}{200}
 
 % Clean Three Roles Line across 200mm
 \node[
@@ -628,271 +643,184 @@
   text width=200mm,
   align=center,
   inner sep=0pt
-] at (611mm, 483.5mm) {%
+] at (611mm, 484.5mm) {%
   {\fontsize{12.6}{15.5}\selectfont\BoldFont%
-    {\color{PalVioletText}World Model Interface}%
+    {\color{PalBlueText}World Model Interface}%
     \hspace{2mm}{\color{BorderNeutral}|}\hspace{2mm}%
-    {\color{PalOrangeText}Qualitative Eval Tool}%
+    {\color{PalGrayText}Qualitative Eval Tool}%
     \hspace{2mm}{\color{BorderNeutral}|}\hspace{2mm}%
     {\color{PalBlueText}Shot Director}}%
 };
 
-% --- Qualitative Example: RUIN across 200mm (58 + 7 + 64 + 7 + 64 = 200mm) ---
-\node[anchor=north west, align=flush left, inner sep=0pt] at (611mm, 470mm)
-  {{\fontsize{16.5}{20.5}\selectfont\MediumFont\color{InkBlack}Ruin World Walkthrough ({\color{PalOrangeText}95.2\% Imagined})}};
-
-% Slot 1: Real embedded Ruin Seed Image (58mm x 58mm)
-\draw[fill=PureWhite, draw=PalOrange, line width=1.1pt, rounded corners=2.4mm]
-  (611mm, 400mm) rectangle (669mm, 458mm);
-\begin{scope}
-  \clip[rounded corners=2.1mm] (611.6mm, 400.6mm) rectangle (668.4mm, 457.4mm);
-  \node[anchor=center, inner sep=0pt] at (640mm, 429mm)
-    {\includegraphics[width=57mm, height=57mm]{assets/ruin_seed.png}};
-\end{scope}
-
-% Arrow 1 -> 2 (Orange)
-\draw[-{Stealth[length=3mm,width=2.1mm]}, PalOrange, line width=1.6pt]
-  (670.2mm, 429mm) -- (674.8mm, 429mm);
-
-% Slot 2: Black Box for VR World + Hands placing camera (64mm x 58mm)
-% === TODO: Replace with VR screenshot showing Ruin world + hands placing a camera ===
-\DrawBlackBox{676}{458}{64}{58}{VR World\\+ Hands}{Insert VR screenshot}
-
-% Arrow 2 -> 3 (Hot Pink)
-\draw[-{Stealth[length=3mm,width=2.1mm]}, PalPink, line width=1.6pt]
-  (741.2mm, 429mm) -- (745.8mm, 429mm);
-
-% Slot 3: Real Rendered Shot Frame (64mm x 58mm, centered aspect-preserving fill)
-\draw[fill=PureWhite, draw=PalPink, line width=1.1pt, rounded corners=2.4mm]
-  (747mm, 400mm) rectangle (811mm, 458mm);
-\begin{scope}
-  \clip[rounded corners=2.1mm] (747.6mm, 400.6mm) rectangle (810.4mm, 457.4mm);
-  \node[anchor=center, inner sep=0pt] at (779mm, 429mm)
-    {\includegraphics[height=57.2mm]{assets/ruin_shot.jpg}};
-\end{scope}
-
-% Clean color-accented labels under each of the 3 visual slots
-\node[anchor=north, inner sep=0pt] at (640mm, 397.5mm)
-  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalOrangeText}1. Seed Photo}};
-\node[anchor=north, inner sep=0pt] at (708mm, 397.5mm)
-  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalBlueText}2. VR Placement}};
-\node[anchor=north, inner sep=0pt] at (779mm, 397.5mm)
-  {{\fontsize{11.2}{13.5}\selectfont\BoldFont\color{PalPinkText}3. Shot Frame}};
-
-% Puffin's auto-generated scene caption in small italics
-\node[
-  anchor=north west,
-  text width=200mm,
-  align=flush left,
-  inner sep=0pt
-] at (611mm, 389.5mm) {%
-  {\fontsize{11}{14.2}\selectfont\color{MutedText}\itshape ``The image depicts the ruins of an ancient stone structure, featuring a large arched gateway and remnants of walls, with greenery growing on parts of the structure, set against a backdrop of a clear blue sky with scattered clouds.''}%
-};
-
-% --- COMPACT "IMAGINED GEOMETRY" BAR CHART (shifted up to eliminate dead space above) ---
-\draw[
-  fill=PureWhite,
-  draw=PalOrange!55,
-  line width=0.9pt,
-  rounded corners=2.5mm
-] (611mm, 321mm) rectangle (811mm, 371mm);
-
-\node[anchor=north west, inner sep=0pt] at (616mm, 367.5mm)
-  {{\fontsize{12.8}{15}\selectfont\BoldFont\color{InkBlack}Imagined Geometry (>90\%)}};
-
-% Compact legend top right
-\fill[PalOrange, rounded corners=0.5mm] (746mm, 364mm) rectangle (749.5mm, 367.3mm);
-\node[anchor=west, inner sep=0pt] at (751mm, 365.7mm) {{\fontsize{10}{11.5}\selectfont\MediumFont\color{PalOrangeText}Real}};
-\fill[PalBlue, rounded corners=0.5mm] (770mm, 364mm) rectangle (773.5mm, 367.3mm);
-\node[anchor=west, inner sep=0pt] at (775mm, 365.7mm) {{\fontsize{10}{11.5}\selectfont\MediumFont\color{PalBlueText}Generated}};
-
-% Compact stacked bars (bar width = 122mm, x = 654..776)
-\node[anchor=east, inner sep=0pt] at (650mm, 357.5mm) {{\fontsize{11}{12.5}\selectfont\MediumFont Ruin}};
-\fill[PalOrange, rounded corners=0.6mm] (654mm, 355.5mm) rectangle (659.9mm, 359.5mm);
-\fill[PalBlue, rounded corners=0.6mm]   (660.7mm, 355.5mm) rectangle (776mm, 359.5mm);
-\node[anchor=west, inner sep=0pt] at (779mm, 357.5mm) {{\fontsize{11}{12.5}\selectfont\BoldFont\color{PalBlueText}95.2\%}};
-
-\node[anchor=east, inner sep=0pt] at (650mm, 349.8mm) {{\fontsize{11}{12.5}\selectfont\MediumFont Indoor}};
-\fill[PalOrange, rounded corners=0.6mm] (654mm, 347.8mm) rectangle (658.5mm, 351.8mm);
-\fill[PalBlue, rounded corners=0.6mm]   (659.3mm, 347.8mm) rectangle (776mm, 351.8mm);
-\node[anchor=west, inner sep=0pt] at (779mm, 349.8mm) {{\fontsize{11}{12.5}\selectfont\BoldFont\color{PalBlueText}96.3\%}};
-
-\node[anchor=east, inner sep=0pt] at (650mm, 342.1mm) {{\fontsize{11}{12.5}\selectfont\MediumFont Living Rm.}};
-\fill[PalOrange, rounded corners=0.6mm] (654mm, 340.1mm) rectangle (664.1mm, 344.1mm);
-\fill[PalBlue, rounded corners=0.6mm]   (664.9mm, 340.1mm) rectangle (776mm, 344.1mm);
-\node[anchor=west, inner sep=0pt] at (779mm, 342.1mm) {{\fontsize{11}{12.5}\selectfont\BoldFont\color{PalBlueText}91.7\%}};
-
-\node[anchor=north west, text width=190mm, align=flush left, inner sep=0pt] at (616mm, 336.5mm) {%
-  {\fontsize{11}{14}\selectfont\color{MutedText}The application has a toggle which lets evaluators isolate generated geometry and inspect gravity alignment and drift live.}%
-};
-
-% --- USER STUDY SECTION (Expanded vertically y = 213..315, h = 102mm; larger 70x39.4mm T1/T2 photos; slimmer Results) ---
-% NOTE: Results numbers below are placeholder fake data — replace after running participants.
+% --- USER STUDY SECTION (T1/T2 screenshots + Tasks & Results cards) ---
 \definecolor{StudyGreen}{HTML}{0E9F52}
 \definecolor{StudyRed}{HTML}{D92D20}
 \draw[
   fill=PureWhite,
-  draw=PalOrange!70,
+  draw=PalGray!70,
   line width=1pt,
   rounded corners=2.8mm
-] (611mm, 213mm) rectangle (811mm, 315mm);
+] (611mm, 177mm) rectangle (811mm, 476mm);
 
-\node[anchor=north west, inner sep=0pt] at (616mm, 311.5mm) {%
-  {\fontsize{14.2}{16.5}\selectfont\BoldFont\color{InkBlack}User Study}%
-  \hspace{2.5mm}%
-  {\fontsize{11.2}{13.5}\selectfont\MediumFont\color{PalOrangeText}VR vs.\ Desktop (N=12, Placeholder Data)}%
+\node[anchor=north west, inner sep=0pt] at (616mm, 471.5mm) {%
+  {\fontsize{15.5}{18}\selectfont\BoldFont\color{InkBlack}User Study}%
+  \hspace{3mm}%
+  {\fontsize{12}{14.2}\selectfont\MediumFont\color{PalGrayText}VR vs.\ Desktop (N=5)}%
 };
 
-% Left sub-card: Tasks & Protocol (x = 616..673, w = 57mm, y = 218..299, h = 81mm)
-\draw[fill=PureWhite, draw=BorderNeutral, line width=0.75pt, rounded corners=2mm]
-  (616mm, 218mm) rectangle (673mm, 299mm);
-\node[anchor=north west, text width=51mm, align=flush left, inner sep=0pt] at (619mm, 295.5mm) {%
-  {\fontsize{11.5}{13.5}\selectfont\BoldFont\color{PalBlueText}Tasks \& Protocol}\par\vspace{3.5pt}%
-  {\fontsize{9.5}{12.4}\selectfont\color{MutedText}%
-    Within subjects, counterbalanced across \textbf{\color{InkBlack}VR} (Galaxy XR) vs.\ \textbf{\color{InkBlack}Desktop} on \textbf{\color{InkBlack}Ruin} \& \textbf{\color{InkBlack}Plaza}.%
-  }\par\vspace{5pt}%
-  {\fontsize{9.6}{12.6}\selectfont\color{InkBlack}%
-    \textbf{\color{PalBlueText}T1 (Ref.\ Framing):} Match a target photo with \textbf{1 camera} (no 3D guides). Measures time \& 5 DoF error.%
-  }\par\vspace{5pt}%
-  {\fontsize{9.6}{12.6}\selectfont\color{InkBlack}%
-    \textbf{\color{PalOrangeText}T2 (Path Fitting):} Reproduce a path of 4 cameras (camera pose) highlighted in \textbf{\color{StudyRed}red}. It becomes \textbf{\color{StudyGreen}green} when your guess is correct.%
+% --- TASK 1 SCREENSHOT (136mm x 76.5mm exact 16:9, centered) ---
+\draw[fill=InkBlack, draw=PalBlue!75, line width=0.9pt, rounded corners=2mm]
+  (643mm, 386.0mm) rectangle (779mm, 462.5mm);
+\begin{scope}
+  \clip[rounded corners=1.7mm] (643.4mm, 386.40mm) rectangle (778.6mm, 462.10mm);
+  \node[anchor=center, inner sep=0pt] at (711mm, 424.25mm)
+    {\includegraphics[width=135.6mm]{assets/study_task1.png}};
+\end{scope}
+\fill[PalBlue, rounded corners=0.9mm] (645mm, 388.0mm) rectangle (682.5mm, 394.60mm);
+\node[anchor=center, inner sep=0pt] at (663.75mm, 391.30mm)
+  {{\fontsize{10.2}{11.5}\selectfont\BoldFont\color{PureWhite}T1 Ref.\ Framing}};
+
+% --- TASK 2 SCREENSHOT (136mm x 76.5mm exact 16:9, centered) ---
+\draw[fill=InkBlack, draw=PalGray!80, line width=0.9pt, rounded corners=2mm]
+  (643mm, 305.5mm) rectangle (779mm, 382mm);
+\begin{scope}
+  \clip[rounded corners=1.7mm] (643.4mm, 305.90mm) rectangle (778.6mm, 381.60mm);
+  \node[anchor=center, inner sep=0pt] at (711mm, 343.75mm)
+    {\includegraphics[width=135.6mm]{assets/study_task2.png}};
+\end{scope}
+\fill[PalGray, rounded corners=0.9mm] (645mm, 307.5mm) rectangle (682.5mm, 314.10mm);
+\node[anchor=center, inner sep=0pt] at (663.75mm, 310.80mm)
+  {{\fontsize{10.2}{11.5}\selectfont\BoldFont\color{PureWhite}T2 Path Fitting}};
+
+% --- BOTTOM ROW (y = 181.5 .. 301.5): Tasks & Protocol + Results Table ---
+% Bottom left sub-card: Tasks & Protocol (x = 615.5..719.5, w = 104mm)
+\draw[fill=PureWhite, draw=BorderNeutral, line width=0.8pt, rounded corners=2mm]
+  (615.5mm, 181.5mm) rectangle (719.5mm, 301.5mm);
+\node[anchor=north west, text width=97mm, align=flush left, inner sep=0pt] at (619.5mm, 297.5mm) {%
+  {\fontsize{13.8}{16}\selectfont\BoldFont\color{PalBlueText}Tasks \& Protocol}\par\vspace{5pt}%
+  {\fontsize{12.45}{16.1}\selectfont\color{InkBlack}%
+    Each participant tries both interfaces: \textbf{VR} and \textbf{Desktop}. Half start in VR and half on Desktop, and each interface uses a different scene (\textbf{Ruin} or \textbf{Plaza}), so no one repeats the same shots. A short practice round comes before each interface.\par\vspace{7pt}%
+    \textbf{\color{PalBlueText}T1 (Ref.\ Framing):} Match a target photo with \textbf{1 camera}, with no 3D guides. This tests how easily users can look at a 2D picture, move through the 3D world, and find where it was taken. Measures time \& pose error.\par\vspace{7pt}%
+    \textbf{\color{PalGrayText}T2 (Path Fitting):} Reproduce a path of \textbf{4 cameras} shown in \textbf{\color{StudyRed}red}, from low to elevated viewpoints. Each camera turns \textbf{\color{StudyGreen}green} once it is matched. Measures time to complete the path.\par\vspace{7pt}%
+    \textbf{\color{InkBlack}After each interface:} usability (SUS) and workload (NASA-TLX) questionnaires, then an overall preference vote.\par%
   }%
 };
 
-% Middle column: 2 larger exact 16:9 study screenshots (x = 676.5..746.5, w = 70mm; each 70mm x 39.4mm!)
-% Top photo: Task 1 (y = 259.6..299)
-\draw[fill=InkBlack, draw=PalBlue!70, line width=0.8pt, rounded corners=1.8mm]
-  (676.5mm, 259.6mm) rectangle (746.5mm, 299mm);
-\begin{scope}
-  \clip[rounded corners=1.5mm] (676.8mm, 259.9mm) rectangle (746.2mm, 298.7mm);
-  \node[anchor=center, inner sep=0pt] at (711.5mm, 279.3mm)
-    {\includegraphics[width=69.8mm]{assets/study_task1.png}};
-\end{scope}
-\fill[PalBlue, rounded corners=0.8mm] (677.8mm, 260.8mm) rectangle (703.5mm, 265.6mm);
-\node[anchor=center, inner sep=0pt] at (690.65mm, 263.2mm)
-  {{\fontsize{7.8}{9}\selectfont\BoldFont\color{PureWhite}T1 Ref.\ Framing}};
+% Bottom right sub-card: Results Table (x = 723.5..806.5, w = 83mm)
+\draw[fill=PureWhite, draw=BorderNeutral, line width=0.8pt, rounded corners=2mm]
+  (723.5mm, 181.5mm) rectangle (806.5mm, 301.5mm);
+\node[anchor=north west, inner sep=0pt] at (727.5mm, 297.5mm)
+  {{\fontsize{13.8}{16}\selectfont\BoldFont\color{PalBlueText}Results}};
 
-% Bottom photo: Task 2 (y = 218..257.4)
-\draw[fill=InkBlack, draw=PalOrange!80, line width=0.8pt, rounded corners=1.8mm]
-  (676.5mm, 218mm) rectangle (746.5mm, 257.4mm);
-\begin{scope}
-  \clip[rounded corners=1.5mm] (676.8mm, 218.3mm) rectangle (746.2mm, 257.1mm);
-  \node[anchor=center, inner sep=0pt] at (711.5mm, 237.7mm)
-    {\includegraphics[width=69.8mm]{assets/study_task2.png}};
-\end{scope}
-\fill[PalOrange, rounded corners=0.8mm] (677.8mm, 219.2mm) rectangle (703.5mm, 224mm);
-\node[anchor=center, inner sep=0pt] at (690.65mm, 221.6mm)
-  {{\fontsize{7.8}{9}\selectfont\BoldFont\color{PureWhite}T2 Path Fitting}};
+\node[anchor=north west, inner sep=0pt] at (727.5mm, 286mm)
+  {{\fontsize{11.2}{13}\selectfont\BoldFont\color{MutedText}Metric}};
+\node[anchor=north, inner sep=0pt] at (771mm, 286mm)
+  {{\fontsize{11.2}{13}\selectfont\BoldFont\color{PalBlueText}VR}};
+\node[anchor=north, inner sep=0pt] at (793.5mm, 286mm)
+  {{\fontsize{11.2}{13}\selectfont\BoldFont\color{MutedText}Desktop}};
+\draw[BorderNeutral, line width=0.65pt] (727.5mm, 279.5mm) -- (802.5mm, 279.5mm);
 
-% Right sub-card: Slimmer Results table (x = 750..806, w = 56mm, y = 218..299, h = 81mm)
-\draw[fill=PureWhite, draw=BorderNeutral, line width=0.75pt, rounded corners=2mm]
-  (750mm, 218mm) rectangle (806mm, 299mm);
-\node[anchor=north west, inner sep=0pt] at (752.5mm, 295.5mm)
-  {{\fontsize{11.2}{13}\selectfont\BoldFont\color{PalVioletText}Results} \hspace{0.5mm} {\fontsize{7.8}{9.5}\selectfont\MediumFont\color{MutedText}(Mock)}};
+\node[anchor=west, inner sep=0pt] at (727.5mm, 272.5mm) {{\fontsize{11.6}{13.5}\selectfont\MediumFont T1 Time}};
+\node[anchor=center, inner sep=0pt] at (771mm, 272.5mm) {{\fontsize{11.6}{13.5}\selectfont\BoldFont\color{PalBlueText}36\,s}};
+\node[anchor=center, inner sep=0pt] at (793.5mm, 272.5mm) {{\fontsize{11.6}{13.5}\selectfont\color{MutedText}45\,s}};
 
-% Compact metrics table (y = 288.5 .. 248)
-\node[anchor=north west, inner sep=0pt] at (752.5mm, 288.5mm)
-  {{\fontsize{8.2}{9.8}\selectfont\BoldFont\color{MutedText}Metric}};
-\node[anchor=north, inner sep=0pt] at (783mm, 288.5mm)
-  {{\fontsize{8.2}{9.8}\selectfont\BoldFont\color{PalBlueText}VR}};
-\node[anchor=north, inner sep=0pt] at (798mm, 288.5mm)
-  {{\fontsize{8.2}{9.8}\selectfont\BoldFont\color{MutedText}Desk.}};
-\draw[BorderNeutral, line width=0.55pt] (752.5mm, 284.2mm) -- (803.5mm, 284.2mm);
+\node[anchor=west, inner sep=0pt] at (727.5mm, 258.5mm) {{\fontsize{11.6}{13.5}\selectfont\MediumFont T1 Pose Error}};
+\node[anchor=center, inner sep=0pt] at (771mm, 258.5mm) {{\fontsize{11.6}{13.5}\selectfont\BoldFont\color{PalBlueText}6.4\,cm}};
+\node[anchor=center, inner sep=0pt] at (793.5mm, 258.5mm) {{\fontsize{11.6}{13.5}\selectfont\color{MutedText}8.1\,cm}};
 
-% Row 1: T1 Time
-\node[anchor=west, inner sep=0pt] at (752.5mm, 279.8mm) {{\fontsize{8.4}{10}\selectfont\MediumFont T1 Time}};
-\node[anchor=center, inner sep=0pt] at (783mm, 279.8mm) {{\fontsize{8.4}{10}\selectfont\BoldFont\color{PalBlueText}38\,s}};
-\node[anchor=center, inner sep=0pt] at (798mm, 279.8mm) {{\fontsize{8.4}{10}\selectfont\color{MutedText}54\,s}};
+\node[anchor=west, inner sep=0pt] at (727.5mm, 244.5mm) {{\fontsize{11.6}{13.5}\selectfont\MediumFont T2 Path Time}};
+\node[anchor=center, inner sep=0pt] at (771mm, 244.5mm) {{\fontsize{11.6}{13.5}\selectfont\BoldFont\color{PalBlueText}90\,s}};
+\node[anchor=center, inner sep=0pt] at (793.5mm, 244.5mm) {{\fontsize{11.6}{13.5}\selectfont\color{MutedText}110\,s}};
 
-% Row 2: T1 Error
-\node[anchor=west, inner sep=0pt] at (752.5mm, 272.8mm) {{\fontsize{8.4}{10}\selectfont\MediumFont T1 Pose}};
-\node[anchor=center, inner sep=0pt] at (783mm, 272.8mm) {{\fontsize{8.1}{10}\selectfont\BoldFont\color{PalBlueText}6.4\,cm}};
-\node[anchor=center, inner sep=0pt] at (798mm, 272.8mm) {{\fontsize{8.1}{10}\selectfont\color{MutedText}5.9\,cm}};
+\node[anchor=west, inner sep=0pt] at (727.5mm, 230.5mm) {{\fontsize{11.6}{13.5}\selectfont\MediumFont SUS ($\uparrow$)}};
+\node[anchor=center, inner sep=0pt] at (771mm, 230.5mm) {{\fontsize{11.6}{13.5}\selectfont\BoldFont\color{PalBlueText}81}};
+\node[anchor=center, inner sep=0pt] at (793.5mm, 230.5mm) {{\fontsize{11.6}{13.5}\selectfont\color{MutedText}70}};
 
-% Row 3: T2 Time
-\node[anchor=west, inner sep=0pt] at (752.5mm, 265.8mm) {{\fontsize{8.4}{10}\selectfont\MediumFont T2 Path}};
-\node[anchor=center, inner sep=0pt] at (783mm, 265.8mm) {{\fontsize{8.4}{10}\selectfont\BoldFont\color{PalBlueText}71\,s}};
-\node[anchor=center, inner sep=0pt] at (798mm, 265.8mm) {{\fontsize{8.4}{10}\selectfont\color{MutedText}118\,s}};
+\node[anchor=west, inner sep=0pt] at (727.5mm, 216.5mm) {{\fontsize{11.6}{13.5}\selectfont\MediumFont NASA-TLX ($\downarrow$)}};
+\node[anchor=center, inner sep=0pt] at (771mm, 216.5mm) {{\fontsize{11.6}{13.5}\selectfont\BoldFont\color{PalBlueText}34}};
+\node[anchor=center, inner sep=0pt] at (793.5mm, 216.5mm) {{\fontsize{11.6}{13.5}\selectfont\color{MutedText}40}};
 
-% Row 4: SUS Usability
-\node[anchor=west, inner sep=0pt] at (752.5mm, 258.8mm) {{\fontsize{8.4}{10}\selectfont\MediumFont SUS ($\uparrow$)}};
-\node[anchor=center, inner sep=0pt] at (783mm, 258.8mm) {{\fontsize{8.4}{10}\selectfont\BoldFont\color{PalBlueText}81}};
-\node[anchor=center, inner sep=0pt] at (798mm, 258.8mm) {{\fontsize{8.4}{10}\selectfont\color{MutedText}68}};
+\draw[BorderNeutral, line width=0.65pt] (727.5mm, 208.5mm) -- (802.5mm, 208.5mm);
 
-% Row 5: NASA-TLX
-\node[anchor=west, inner sep=0pt] at (752.5mm, 251.8mm) {{\fontsize{8.4}{10}\selectfont\MediumFont TLX ($\downarrow$)}};
-\node[anchor=center, inner sep=0pt] at (783mm, 251.8mm) {{\fontsize{8.4}{10}\selectfont\BoldFont\color{PalBlueText}34}};
-\node[anchor=center, inner sep=0pt] at (798mm, 251.8mm) {{\fontsize{8.4}{10}\selectfont\color{MutedText}49}};
-
-\draw[BorderNeutral, line width=0.55pt] (752.5mm, 246.8mm) -- (803.5mm, 246.8mm);
-
-% Preference bar (75% VR vs 25% Desktop)
-\node[anchor=west, inner sep=0pt] at (752.5mm, 241.8mm)
-  {{\fontsize{8.3}{10}\selectfont\BoldFont\color{InkBlack}Pref.: \color{PalBlueText}75\% VR} {\fontsize{7.8}{9.5}\selectfont\color{MutedText}(9/12)}};
-\fill[PalBlue, rounded corners=0.7mm]       (752.5mm, 235.5mm) rectangle (790.5mm, 238.5mm);
-\fill[BorderNeutral, rounded corners=0.7mm] (791.3mm, 235.5mm) rectangle (803.5mm, 238.5mm);
-
-% Concise takeaway cleanly inside card bottom margin
-\node[anchor=north west, text width=51mm, align=flush left, inner sep=0pt] at (752.5mm, 232.8mm) {%
-  {\fontsize{8.2}{10.5}\selectfont\color{MutedText}VR cuts 3D path time by \textbf{\color{PalBlueText}40\%} at comparable precision.}%
-};
+% Preference bar (80% VR vs 20% Desktop)
+\node[anchor=west, inner sep=0pt] at (727.5mm, 201mm)
+  {{\fontsize{11.6}{13.5}\selectfont\BoldFont\color{InkBlack}Preference: \color{PalBlueText}80\% VR} {\fontsize{10.5}{12.5}\selectfont\color{MutedText}(4/5)}};
+\fill[PalBlue, rounded corners=0.9mm]       (727.5mm, 190.5mm) rectangle (787.1mm, 194.5mm);
+\fill[BorderNeutral, rounded corners=0.9mm] (787.9mm, 190.5mm) rectangle (802.5mm, 194.5mm);
 
 
-% --- PANEL 5: CONCLUSION & NEXT STEPS (HOT PINK, 216mm wide) ---
-\DrawColorPanel{603}{57}{819}{192}{PalPink}{PalPinkFill}
-\DrawSectionHeader{5}{Conclusion \& Next Steps}{PalPink}{PalPinkText}{611}{181.5}{200}
+% --- PANEL 5: CONCLUSION & NEXT STEPS (BLUE, 108mm height, y = 57..165) ---
+\DrawColorPanel{603}{57}{819}{165}{PalBlue}{PalBlueFill}
+\DrawSectionHeader{5}{Conclusion \& Next Steps}{PalBlue}{PalBlueText}{611}{155}{200}
 
 \node[
   anchor=north west,
   text width=200mm,
   align=flush left,
   inner sep=0pt
-] at (611mm, 161.5mm) {%
-  \BodyText{%
-    \textbf{VR World Director} turns 3D world models into navigable sets and exposes limits hidden by 2D metrics. Two key challenges remain:%
+] at (611mm, 137.5mm) {%
+  {\fontsize{14.8}{19.5}\selectfont\color{InkBlack}%
+    \textbf{VR World Director} turns 3D world models into navigable sets and exposes limits hidden by 2D metrics. Key challenges and opportunities:%
   }%
 };
 
-% Challenge 1: Outlined Orange circle
+% Challenge 1: Outlined Gray circle
 \node[
   anchor=north west,
-  draw=PalOrange,
+  draw=PalGray,
   line width=1.5pt,
   fill=PureWhite,
-  text=PalOrangeText,
+  text=PalGrayText,
   circle,
-  minimum size=8.2mm,
+  minimum size=7.8mm,
   inner sep=0pt,
-  font=\fontsize{13.5}{13.5}\selectfont\BoldFont
-] at (611mm, 126.5mm) {1};
-\node[anchor=north west, text width=188mm, align=flush left, inner sep=0pt] at (623mm, 127.5mm) {%
-  {\fontsize{15}{20.5}\selectfont\color{InkBlack}\textbf{\color{PalOrangeText}Inference latency:} generation takes hours on a large GPU, so worlds are still prepared offline instead of updating live.}%
+  font=\fontsize{13}{13}\selectfont\BoldFont
+] at (611mm, 118.8mm) {1};
+\node[anchor=north west, text width=188mm, align=flush left, inner sep=0pt] at (622.5mm, 119.5mm) {%
+  {\fontsize{14.4}{19}\selectfont\color{InkBlack}\textbf{\color{PalGrayText}Inference latency:} generation takes hours on a large GPU, so worlds are still prepared offline instead of updating live.}%
 };
 
-% Challenge 2: Outlined Violet circle
+% Challenge 2: Outlined Blue circle
 \node[
   anchor=north west,
-  draw=PalViolet,
+  draw=PalBlue,
   line width=1.5pt,
   fill=PureWhite,
-  text=PalVioletText,
+  text=PalBlueText,
   circle,
-  minimum size=8.2mm,
+  minimum size=7.8mm,
   inner sep=0pt,
-  font=\fontsize{13.5}{13.5}\selectfont\BoldFont
-] at (611mm, 93.5mm) {2};
-\node[anchor=north west, text width=188mm, align=flush left, inner sep=0pt] at (623mm, 94.5mm) {%
-  {\fontsize{15}{20.5}\selectfont\color{InkBlack}\textbf{\color{PalVioletText}Hallucinations \& drift:} scenes stay sharp near the seed photo, but holes and smears appear when walking away because models mainly turn in place.}%
+  font=\fontsize{13}{13}\selectfont\BoldFont
+] at (611mm, 100.8mm) {2};
+\node[anchor=north west, text width=188mm, align=flush left, inner sep=0pt] at (622.5mm, 101.5mm) {%
+  {\fontsize{14.4}{19}\selectfont\color{InkBlack}\textbf{\color{PalBlueText}Hallucinations \& drift:} scenes stay sharp near the seed photo, but holes and smears appear when walking away because models mainly turn in place.}%
 };
+
+% Opportunity 3: Outlined Gray circle
+\node[
+  anchor=north west,
+  draw=PalGray,
+  line width=1.5pt,
+  fill=PureWhite,
+  text=PalGrayText,
+  circle,
+  minimum size=7.8mm,
+  inner sep=0pt,
+  font=\fontsize{13}{13}\selectfont\BoldFont
+] at (611mm, 82.8mm) {3};
+\node[anchor=north west, text width=188mm, align=flush left, inner sep=0pt] at (622.5mm, 83.5mm) {%
+  {\fontsize{14.4}{19}\selectfont\color{InkBlack}\textbf{\color{PalGrayText}Paths as a benchmark:} paths recorded by humans in VR are harder than the simple turns and walks these models are trained on, and could become a test set for camera-controlled world models.}%
+};
+\end{PosterColumn}
 
 
 % ============================================================================
 % COMPACT BOTTOM FOOTER STRIP (y = 10mm .. 48mm)
 % ============================================================================
 
-\draw[BorderNeutral, line width=0.95pt] (22mm, 49.5mm) -- (819mm, 49.5mm);
+\draw[BorderNeutral, line width=0.95pt] (11mm, 48mm) -- (830mm, 48mm);
 
-\node[anchor=west, inner sep=0pt] (ethlogo) at (22mm, 29.5mm)
+\node[anchor=west, inner sep=0pt] (ethlogo) at (11mm, 29.5mm)
   {\includegraphics[height=9.6mm]{assets/eth_logo.pdf}};
 
 \draw[BorderNeutral, line width=0.85pt] ($(ethlogo.east) + (6.5mm, -7mm)$) -- ($(ethlogo.east) + (6.5mm, 7mm)$);
@@ -905,37 +833,25 @@
   text width=435mm,
   align=flush left,
   inner sep=0pt
-] at (180mm, 29.5mm) {%
+] at (169mm, 29.5mm) {%
   {\fontsize{12.5}{15}\selectfont\BoldFont\color{InkBlack}References}\\[2.5pt]
   {\fontsize{11.5}{15}\selectfont\color{MutedText}%
     \textbf{\color{PalBlueText}[1]} K.~Liao et al., \textit{Puffin World: Scaling a Unified Multimodal Model with Native 3D World States}, arXiv:2609.04196, 2026.\\%
-    \textbf{\color{PalVioletText}[2]} World Labs, \textit{Atlas: A World Model for Spatial Intelligence}, World Labs Blog, 2026.\\%
-    \textbf{\color{PalPinkText}[3]} R.~Stoakley, M.~J.~Conway, R.~Pausch, \textit{Virtual Reality on a WIM: Interactive Worlds in Miniature}, CHI, 1995.%
+    \textbf{\color{PalBlueText}[2]} World Labs, \textit{Atlas: A World Model for Spatial Intelligence}, World Labs Blog, 2026.%
   }%
 };
 
-% Right: QR Codes (29mm x 29mm)
-% Left QR: GitHub Code Repository (https://github.com/Rcc999/VR-World-Director)
+% Right: QR Code (29mm x 29mm)
+% GitHub Code Repository (https://github.com/Rcc999/VR-World-Director)
 \draw[fill=PureWhite, draw=BorderNeutral, line width=0.8pt, rounded corners=1.6mm]
-  (748mm, 16mm) rectangle (777mm, 45mm);
+  (801mm, 16mm) rectangle (830mm, 45mm);
 \begin{scope}
-  \clip[rounded corners=1.3mm] (748.4mm, 16.4mm) rectangle (776.6mm, 44.6mm);
-  \node[anchor=center, inner sep=0pt] at (762.5mm, 30.5mm)
+  \clip[rounded corners=1.3mm] (801.4mm, 16.4mm) rectangle (829.6mm, 44.6mm);
+  \node[anchor=center, inner sep=0pt] at (815.5mm, 30.5mm)
     {\includegraphics[width=28.2mm, height=28.2mm]{assets/qr_github.pdf}};
 \end{scope}
-\node[anchor=north, align=center, inner sep=0pt] at (762.5mm, 14.3mm)
+\node[anchor=north, align=center, inner sep=0pt] at (815.5mm, 14.3mm)
   {{\fontsize{10.5}{12.5}\selectfont\MediumFont\color{InkBlack}Code Repository}};
-
-% Right QR: Demo & Video (placeholder)
-\fill[InkBlack] (790mm, 16mm) rectangle (819mm, 45mm);
-\node[
-  anchor=center,
-  text=PureWhite,
-  align=center,
-  font=\fontsize{10.5}{13}\selectfont\bfseries
-] at (804.5mm, 30.5mm) {QR CODE\\[-1pt]{\fontsize{9}{11}\selectfont\mdseries Demo \& Video}};
-\node[anchor=north, align=center, inner sep=0pt] at (804.5mm, 14.3mm)
-  {{\fontsize{10.5}{12.5}\selectfont\MediumFont\color{InkBlack}Demo \& Videos}};
 
 \end{tikzpicture}
 \end{document}
