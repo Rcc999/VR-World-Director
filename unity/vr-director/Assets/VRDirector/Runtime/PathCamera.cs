@@ -39,6 +39,12 @@ namespace VRDirector
         GameObject bodyOutlineGo, lensGo, lensOutlineGo, screenGo, coneGo, axisGizmoGo;
         readonly List<Material> extraMaterials = new();
         bool previewForced;
+        bool interactive = true;
+        int warmupFrames = 3;
+        Vector3 lastRenderedPos;
+        Quaternion lastRenderedRot;
+        int refreshPhase;
+        static int nextRefreshPhase;
 
         public static PathCamera Create(Transform parent, Material bodyMat, Material lineMat, Material screenMat,
                                         TMP_FontAsset font, Vector2Int previewSize, Material outlineMat = null)
@@ -118,15 +124,16 @@ namespace VRDirector
             screenGo = screen;
             MiniatureCameraProxy.SafeDestroy(screen.GetComponent<Collider>());
             screen.transform.SetParent(transform, false);
-            screen.transform.localPosition = new Vector3(0, 0, -0.032f);
+            screen.transform.localPosition = new Vector3(0, 0, -0.036f);
             screen.transform.localRotation = Quaternion.Euler(0, 180, 0); // faces the person holding it
-            screen.transform.localScale = new Vector3(0.09f, 0.09f / Aspect, 1);
+            screen.transform.localScale = new Vector3(0.135f, 0.135f / Aspect, 1);
             screenMat = new Material(screenTemplate) { mainTexture = previewRT };
             screenMat.SetTexture("_BaseMap", previewRT);
             var screenRenderer = screen.GetComponent<Renderer>();
             screenRenderer.sharedMaterial = screenMat;
             screenRenderer.shadowCastingMode = ShadowCastingMode.Off;
             screenRenderer.receiveShadows = false;
+            refreshPhase = (nextRefreshPhase++) % 6;
 
             // View cone: high-contrast frustum showing where the shot looks.
             var cone = new GameObject("View Cone").AddComponent<LineRenderer>();
@@ -285,7 +292,9 @@ namespace VRDirector
 
         public void SetInteractive(bool on)
         {
+            interactive = on;
             SetGrabbable(on);
+            if (!on && previewCam != null) previewCam.enabled = false;
             if (PreciseView != null) PreciseView.SetInteractive(on);
         }
 
@@ -322,7 +331,40 @@ namespace VRDirector
         void UpdateVisualState(Transform viewerOverride)
         {
             bool active = previewForced || IsGrabbed || (PreciseView != null && PreciseView.IsExpanded);
-            if (previewCam != null) previewCam.enabled = active;
+            if (previewCam != null)
+            {
+                bool screenVisible = interactive && screenGo != null && screenGo.activeInHierarchy;
+                if (!screenVisible)
+                {
+                    previewCam.enabled = false;
+                }
+                else if (active)
+                {
+                    // Full framerate live preview while held, grabbed, or Precise-expanded.
+                    previewCam.enabled = true;
+                    warmupFrames = 0;
+                    lastRenderedPos = transform.position;
+                    lastRenderedRot = transform.rotation;
+                }
+                else
+                {
+                    // Always show a real URP RenderGraph preview on the back screen of every placed
+                    // camera even when NOT in Precise mode — staggered to 1 real URP frame every 6 frames
+                    // (~12 Hz per camera) so Galaxy XR stays smooth at 72 Hz and 3DGS renders cleanly.
+                    bool poseChanged = (transform.position - lastRenderedPos).sqrMagnitude > 1e-6f
+                        || Quaternion.Angle(transform.rotation, lastRenderedRot) > 0.1f;
+                    if (poseChanged) warmupFrames = Mathf.Max(warmupFrames, 2);
+
+                    bool shouldRender = warmupFrames > 0 || (Time.frameCount % 6) == refreshPhase;
+                    previewCam.enabled = shouldRender;
+                    if (shouldRender)
+                    {
+                        if (warmupFrames > 0) warmupFrames--;
+                        lastRenderedPos = transform.position;
+                        lastRenderedRot = transform.rotation;
+                    }
+                }
+            }
             if (bodyMat != null)
             {
                 Color c = active ? Active : Idle;

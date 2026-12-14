@@ -83,6 +83,7 @@ namespace VRDirector.Editor
             mini.font = font;
 
             var shot = toolGo.AddComponent<ShotRenderer>();
+            shot.resolution = new Vector2Int(1920, 1080);
             shot.tool = tool;
             shot.origin = origin;
             shot.screenMaterial = screen;

@@ -18,7 +18,6 @@ namespace VRDirector.Editor
         public const string MeshRoot = "Assets/Meshes/Puffin";
         const string PuffinScenes = "Assets/Scenes/Puffin";
 
-        [MenuItem("VR Director/Build Puffin Mesh Worlds")]
         public static void Build()
         {
             var folders = Directory.Exists(MeshRoot)

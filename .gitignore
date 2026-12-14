@@ -45,9 +45,13 @@ unity/vr-director/Assets/GaussianAssets/Puffin.meta
 unity/vr-director/Assets/Scenes/Puffin/*
 !unity/vr-director/Assets/Scenes/Puffin/Puffin-*Mesh.unity
 !unity/vr-director/Assets/Scenes/Puffin/Puffin-*Mesh.unity.meta
-# Mesh worlds are in git (LFS) except the 4x-texture duplicate
+# Mesh worlds are in git (LFS) except the 4x-texture duplicate and local Poisson reconstructions
 unity/vr-director/Assets/Meshes/Puffin/PlazaMeshHD/
 unity/vr-director/Assets/Meshes/Puffin/PlazaMeshHD.meta
+unity/vr-director/Assets/Meshes/Puffin/*Poisson/
+unity/vr-director/Assets/Meshes/Puffin/*Poisson.meta
+unity/vr-director/Assets/Meshes/Puffin/*PoissonTex/
+unity/vr-director/Assets/Meshes/Puffin/*PoissonTex.meta
 # Ready-made splats (e.g. Atlas), regenerable with server/splat_gaussians/external_splat.py
 unity/vr-director/Assets/GaussianAssets/External/
 unity/vr-director/Assets/GaussianAssets/External.meta

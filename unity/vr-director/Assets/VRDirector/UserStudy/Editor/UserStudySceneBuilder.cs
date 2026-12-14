@@ -38,7 +38,6 @@ namespace VRDirector.UserStudy.Editor
 
         static string RepoTargetsDir => Path.GetFullPath(Path.Combine(Application.dataPath, "../../../user_study/targets"));
 
-        [MenuItem("VR Director/User Study/Build All Study Scenes & Targets")]
         public static void BuildAll()
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -81,7 +80,6 @@ namespace VRDirector.UserStudy.Editor
             return -1;
         }
 
-        [MenuItem("VR Director/User Study/Regenerate Targets & Reference Images")]
         public static void GenerateTargetsAndReferenceImages()
         {
             Directory.CreateDirectory(DataDir);

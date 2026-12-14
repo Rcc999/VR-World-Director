@@ -6,41 +6,29 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SplatViewer.unity
-    guid: 627f97b7ba931401e87bcce10f3c2f81
+    path: Assets/Scenes/Apartment/Apartment_3DGS.unity
+    guid: 70a2b2dc231874612b9e47e5f49d567b
   - enabled: 1
-    path: Assets/Scenes/Puffin/Puffin-IndoorMesh.unity
-    guid: c583f65a01ce84565b60528e74513394
+    path: Assets/Scenes/Apartment/Apartment_PointCloud.unity
+    guid: 8a942bf7358a34611bc42ff1230ab35d
   - enabled: 1
-    path: Assets/Scenes/Puffin/Puffin-PlazaMesh.unity
-    guid: 70a94100ba1a841b7906aa9e03f26c34
+    path: Assets/Scenes/Bedroom/Bedroom_3DGS.unity
+    guid: f1cfabafe1aa344f2b697445666c68ae
   - enabled: 1
-    path: Assets/Scenes/Puffin/Puffin-RuinMesh.unity
-    guid: 4c75452c2501c4422b5e69359f6ea086
+    path: Assets/Scenes/Bedroom/Bedroom_PointCloud.unity
+    guid: 09467e2f55dd443fcac43bb633abe3ed
   - enabled: 1
-    path: Assets/Scenes/WorldStates/indoor.unity
-    guid: 22e4ee7b6e3944e6f9d65c04d79f7cf4
+    path: Assets/Scenes/OzamaFortress/OzamaFortress_3DGS.unity
+    guid: 21623e222e55b404b975b92b6a7af31d
   - enabled: 1
-    path: Assets/Scenes/WorldStates/livingroom-photos.unity
-    guid: a56392efe48e24ce8b967e55889182b8
+    path: Assets/Scenes/OzamaFortress/OzamaFortress_PointCloud.unity
+    guid: cb6d5755f1b8744b6a092dca6d445567
   - enabled: 1
-    path: Assets/Scenes/WorldStates/livingroom-video.unity
-    guid: 10c9bab5d46db48a88b613669abef1de
+    path: Assets/Scenes/PuffinRuin/PuffinRuin_PoissonTex.unity
+    guid: aca41069b8f454ba7ba716b478f25f1f
   - enabled: 1
-    path: Assets/Scenes/WorldStates/plaza.unity
-    guid: 3f96a86606acc49a3ba7708263bb01b6
-  - enabled: 1
-    path: Assets/Scenes/WorldStates/ruin.unity
+    path: Assets/Scenes/PuffinRuin/PuffinRuin_PointCloud.unity
     guid: 21cdcc09a562c42f48332c4c55bb6005
-  - enabled: 0
-    path: Assets/Scenes/PointCloudViewer.unity
-    guid: a6567ea048870496fa61a00e524a32f5
-  - enabled: 0
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
-  - enabled: 0
-    path: Assets/HelloCube.unity
-    guid: e31767809802a49dbb818957f65a689f
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

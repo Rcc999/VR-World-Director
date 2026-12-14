@@ -578,7 +578,6 @@ namespace VRDirector.Editor
             Debug.Log($"[VR Director] Precise View & high-contrast camera visual tests PASSED! PNGs in {ArtifactDir}");
         }
 
-        [MenuItem("VR Director/Run Miniature Visual Tests")]
         public static void Run()
         {
             string outDir = Environment.GetEnvironmentVariable("VRD_VISUAL_TEST_OUT");

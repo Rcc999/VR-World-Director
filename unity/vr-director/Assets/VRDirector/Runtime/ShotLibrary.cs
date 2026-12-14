@@ -10,7 +10,7 @@ namespace VRDirector
     /// <summary>
     /// The shots made in the current scene, like takes on a film set:
     /// &lt;persistentDataPath&gt;/Shots/&lt;scene&gt;/&lt;yyyyMMdd_HHmmss&gt;/ holds
-    /// frame_*.png and shot.json (name, number, camera keyframes, every frame's pose).
+    /// frame_*.jpg (or legacy frame_*.png) and shot.json (name, number, camera keyframes, every frame's pose).
     /// Numbers count every shot ever made in the scene (shot1, shot2...), so deleting
     /// one never reuses its number. Names default to "shot&lt;number&gt;" and can be changed.
     /// </summary>
@@ -33,7 +33,18 @@ namespace VRDirector
             public ShotData data;
             public int FrameCount => data.frames?.Length ?? 0;
             public float Seconds => data.fps > 0 ? FrameCount / (float)data.fps : 0;
-            public bool HasFrames => File.Exists(Path.Combine(dir, "frame_0000.png"));
+            public bool HasFrames => File.Exists(Path.Combine(dir, "frame_0000.jpg"))
+                                  || File.Exists(Path.Combine(dir, "frame_0000.png"));
+        }
+
+        /// <summary>Ordered frame image paths (.jpg preferred, with legacy .png fallback).</summary>
+        public static string[] FrameFiles(string dir)
+        {
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return Array.Empty<string>();
+            var jpg = Directory.GetFiles(dir, "frame_*.jpg");
+            var files = jpg.Length > 0 ? jpg : Directory.GetFiles(dir, "frame_*.png");
+            Array.Sort(files, StringComparer.Ordinal);
+            return files;
         }
 
         static string SceneDir => Path.Combine(Application.persistentDataPath, "Shots",

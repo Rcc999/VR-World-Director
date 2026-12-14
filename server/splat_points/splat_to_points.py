@@ -20,13 +20,14 @@ Usage:
         --max_points 2000000 --out ../unity/vr-director/Assets/PointClouds/External/AtlasPoints.ply
 """
 import argparse
+import json
 import os
 
 import numpy as np
 
 from common.pointcloud import write_ply
 from common.splats import capture_frame, quat_to_rot, read_gaussian_ply
-from splat_gaussians.external_splat import external_frame
+from splat_gaussians.external_splat import external_frame, voxel_stratified_indices
 
 SH_C0 = 0.28209479177387814
 
@@ -62,17 +63,18 @@ def main():
     p.add_argument('--camera_height', type=float, default=1.45,
                    help='median capture height above the floor, in meters')
     p.add_argument('--min_opacity', type=float, default=0.05)
-    p.add_argument('--max_points', type=int, default=700_000,
-                   help='total budget (splat centers + sampled fill points)')
+    p.add_argument('--max_points', type=int, default=750_000,
+                   help='Galaxy XR smooth budget (~700k-850k with 1-triangle billboards & 8x8 chunks)')
     p.add_argument('--radius', type=float, default=6.0,
                    help='drop points farther than this from the capture center (m)')
-    p.add_argument('--min_size', type=float, default=0.006,
+    p.add_argument('--min_size', type=float, default=0.009,
                    help='smallest point diameter (m); raise it if the cloud shows gaps')
     p.add_argument('--max_size', type=float, default=0.04,
                    help='largest point diameter (m); big blurry splats are capped to this')
     p.add_argument('--max_y', type=float, default=8.0, help='drop points above this height (m)')
     p.add_argument('--center', type=float, nargs=2, metavar=('X', 'Z'),
-                   help='no --colmap: spawn point in the file\'s x, z (default: median)')
+                   help='no --colmap: spawn point in the file\'s x, z (default: open walkable spot)')
+    p.add_argument('--transform', help='no --colmap: reuse exact .transform.json written by external_splat.py')
     p.add_argument('--no_mirror', action='store_true', help='no --colmap: file is already left-handed')
     p.add_argument('--no_align', action='store_true', help='no --colmap: keep the file\'s yaw')
     args = p.parse_args()
@@ -92,6 +94,14 @@ def main():
     # --- COLMAP world -> Unity viewer frame ----------------------------------
     if args.colmap:
         A, b, scale, cams = capture_frame(means, args.colmap, args.camera_height)
+    elif args.transform:
+        t = json.load(open(args.transform))
+        q = t['rotation']  # x, y, z, w
+        R = quat_to_rot(np.array([q[3], q[0], q[1], q[2]], dtype=np.float64))
+        M = np.diag(np.array(t['scale'], dtype=np.float64))
+        b = np.array(t['position'], dtype=np.float64)
+        A, scale, cams = R @ M, 1.0, None
+        print(f"reusing transform from {args.transform}")
     else:
         R, M, b, info = external_frame(means, args.center, not args.no_mirror, not args.no_align)
         A, scale, cams = R @ M, 1.0, None
@@ -113,8 +123,11 @@ def main():
     inside = (horiz < args.radius) & (all_pts[:, 1] > -0.5) & (all_pts[:, 1] < args.max_y)
     all_pts, all_cols, all_sizes = all_pts[inside], all_cols[inside], all_sizes[inside]
     if len(all_pts) > args.max_points:
-        sel = rng.choice(len(all_pts), args.max_points, replace=False)
+        n_before = len(all_pts)
+        sel = voxel_stratified_indices(all_pts, all_sizes, args.max_points, voxel_size=0.02)
         all_pts, all_cols, all_sizes = all_pts[sel], all_cols[sel], all_sizes[sel]
+        boost = min(1.30, (n_before / float(len(all_pts))) ** 0.22)
+        all_sizes = np.clip(all_sizes * boost, args.min_size, args.max_size)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     write_ply(args.out, all_pts, all_cols, all_sizes)

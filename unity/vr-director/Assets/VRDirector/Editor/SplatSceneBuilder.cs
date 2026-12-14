@@ -45,7 +45,6 @@ namespace VRDirector.Editor
         /// (from points_to_gaussians.py) → GaussianSplatAsset (Low quality, like the room) in
         /// Assets/GaussianAssets/Puffin → scene Scenes/Puffin/Puffin-&lt;Name&gt;.unity.
         /// </summary>
-        [MenuItem("VR Director/Build Puffin Splat Worlds")]
         public static void BuildPuffinSplats() =>
             BuildSplatFolder(PuffinSplats, PuffinAssets, "server/splat_gaussians/points_to_gaussians.py", true, mediumQuality: false);
 
@@ -60,7 +59,6 @@ namespace VRDirector.Editor
         /// Scenes/External/&lt;Name&gt;.unity, added to the build (Worlds menu) without touching the
         /// other worlds in it.
         /// </summary>
-        [MenuItem("VR Director/Build External Splat Worlds")]
         public static void BuildExternalSplats() =>
             BuildSplatFolder(ExternalSplats, ExternalAssets, "server/splat_gaussians/external_splat.py", false, mediumQuality: true);
 
@@ -89,7 +87,6 @@ namespace VRDirector.Editor
             }
         }
 
-        [MenuItem("VR Director/Build Gaussian Splat Viewer Scene")]
         public static void Build() => Build(Selection.activeObject as GaussianSplatAsset);
 
         static void Build(GaussianSplatAsset asset, bool enableAllWorlds = true)
@@ -121,11 +118,11 @@ namespace VRDirector.Editor
             gs.m_Asset = asset;
             // Tuned for Samsung Galaxy XR (Adreno 740, 4K/eye): sharp upscaled splats, SH1 with LOD,
             // adaptive 2-pass sort, and moderate contribution culling to keep high fidelity + smooth FPS.
-            gs.m_RenderScale = 0.7f;
-            gs.m_SHOrder = 1;
+            gs.m_RenderScale = 0.65f;
+            gs.m_SHOrder = 0;
             gs.m_SHLodEnabled = true;
-            gs.m_ContributionCullThreshold = 0.06f;
-            gs.m_QuadExtent = 2.2f;
+            gs.m_ContributionCullThreshold = 0.05f;
+            gs.m_QuadExtent = 2.3f;
             gs.m_AdaptiveSort = true;
             gs.m_SortPasses = 2;
             gs.m_ShaderSplats = Load<Shader>("Shaders/RenderGaussianSplats.shader");

@@ -38,20 +38,27 @@ namespace VRDirector
         void Awake()
         {
             if (origin == null) origin = FindFirstObjectByType<XROrigin>();
-            var bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            bg.name = "Background";
-            Destroy(bg.GetComponent<Collider>());
-            bg.transform.SetParent(transform, false);
-            bg.transform.localScale = new Vector3(Width, Height, 1);
-            bg.GetComponent<Renderer>().sharedMaterial = backgroundMaterial;
+            VRMenuTheme.CreateCard(transform, "Background", Vector3.zero, new Vector2(Width, Height),
+                VRMenuTheme.PanelFill, VRMenuTheme.PanelBorder, radius: 0.018f, borderWidth: 0.0020f);
 
             info = new GameObject("Info").AddComponent<TextMeshPro>();
             info.transform.SetParent(transform, false);
             info.transform.localPosition = new Vector3(0, 0.08f, -0.005f);
             info.font = font;
-            info.fontSize = 0.35f;
+            info.fontSize = 0.32f;
+            info.color = Color.white;
             info.alignment = TextAlignmentOptions.Center;
-            info.rectTransform.sizeDelta = new Vector2(Width - 0.04f, 0.16f);
+            info.rectTransform.sizeDelta = new Vector2(Width - 0.05f, 0.16f);
+
+            Vector2 btnSize = new(0.124f, 0.030f);
+            VRMenuTheme.StyleButton(prev, btnSize, VRMenuTheme.ButtonStyle.Neutral, font, 0.085f);
+            VRMenuTheme.StyleButton(next, btnSize, VRMenuTheme.ButtonStyle.Neutral, font, 0.085f);
+            VRMenuTheme.StyleButton(watch, btnSize, VRMenuTheme.ButtonStyle.PrimaryTeal, font, 0.085f);
+            VRMenuTheme.StyleButton(ride, btnSize, VRMenuTheme.ButtonStyle.AccentBlue, font, 0.085f);
+            VRMenuTheme.StyleButton(edit, btnSize, VRMenuTheme.ButtonStyle.Neutral, font, 0.085f);
+            VRMenuTheme.StyleButton(rename, btnSize, VRMenuTheme.ButtonStyle.Neutral, font, 0.085f);
+            VRMenuTheme.StyleButton(delete, btnSize, VRMenuTheme.ButtonStyle.Danger, font, 0.085f);
+            VRMenuTheme.StyleButton(close, btnSize, VRMenuTheme.ButtonStyle.Neutral, font, 0.085f);
 
             prev.OnClicked.AddListener(() => Select(index - 1));
             next.OnClicked.AddListener(() => Select(index + 1));

@@ -52,11 +52,18 @@ namespace VRDirector
             public SavedCamera[] cameras;
         }
 
-        /// <summary>One file per scene (world): camera_path_&lt;scene&gt;.json.</summary>
+        /// <summary>One file per world folder so cameras persist across 3DGS / Point Cloud / Poisson Tex switches.</summary>
         public static string SavePath => Path.Combine(Application.persistentDataPath,
+            $"camera_path_{WorldsPanel.CurrentWorldId()}.json");
+        /// <summary>Previous per-scene save file (fallback if no per-world file exists yet).</summary>
+        static string SceneSavePath => Path.Combine(Application.persistentDataPath,
             $"camera_path_{UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}.json");
         /// <summary>Before worlds existed, the room's cameras were saved here.</summary>
         static string LegacySavePath => Path.Combine(Application.persistentDataPath, "camera_path.json");
+
+        /// <summary>Session-only camera memory per world so switching 3DGS &lt;-&gt; Point Cloud preserves current cameras,
+        /// while fresh app launches always start completely clean with zero stale cameras.</summary>
+        static readonly Dictionary<string, SavedCamera[]> SessionWorldCameras = new();
 
         readonly List<PathCamera> cameras = new();
         PathCamera held;
@@ -79,7 +86,21 @@ namespace VRDirector
 
         void Start()
         {
-            if (loadOnStart) Load();
+            // Only restore cameras placed earlier in THIS app session for the same world
+            // (e.g. switching Apartment 3DGS <-> Point Cloud); fresh app launches start clean.
+            if (loadOnStart && SessionWorldCameras.TryGetValue(WorldsPanel.CurrentWorldId(), out var sessionCams)
+                && sessionCams != null && sessionCams.Length > 0)
+            {
+                SetCameras(sessionCams);
+            }
+        }
+
+        /// <summary>Keeps current cameras in memory for this session when switching representations of the same world.</summary>
+        public void StashForSession()
+        {
+            string wid = WorldsPanel.CurrentWorldId();
+            if (cameras.Count == 0) SessionWorldCameras.Remove(wid);
+            else SessionWorldCameras[wid] = cameras.Select(c => new SavedCamera(c.transform.position, c.transform.rotation)).ToArray();
         }
 
         void OnEnable() => right?.Enable();
@@ -126,6 +147,8 @@ namespace VRDirector
             CancelHeld();
             foreach (var c in cameras) if (c != null) MiniatureCameraProxy.SafeDestroy(c.gameObject);
             cameras.Clear();
+            SessionWorldCameras.Remove(WorldsPanel.CurrentWorldId());
+            try { if (File.Exists(SavePath)) File.Delete(SavePath); } catch { }
             OnCamerasChanged?.Invoke();
         }
 
@@ -178,7 +201,9 @@ namespace VRDirector
         void Load()
         {
             string file = SavePath;
-            if (!File.Exists(file) && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "SplatViewer")
+            if (!File.Exists(file) && File.Exists(SceneSavePath))
+                file = SceneSavePath;
+            if (!File.Exists(file) && WorldsPanel.CurrentWorldId() == "Room")
                 file = LegacySavePath;
             if (!File.Exists(file)) return;
             var data = JsonUtility.FromJson<SavedPath>(File.ReadAllText(file));

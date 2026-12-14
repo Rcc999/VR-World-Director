@@ -49,6 +49,7 @@ Shader "VRDirector/PointCloud"
 
             // Globals (Shader.SetGlobalFloat), not per material: 0 when unset = own colors.
             float _VRDColorMode;
+            float _VRDHeightMin;
             float _VRDHeightMax;
             float _VRDDepthMax;
 
@@ -101,9 +102,13 @@ Shader "VRDirector/PointCloud"
 
                 half3 color = v.color.rgb;
                 if (_VRDColorMode > 0.5 && _VRDColorMode < 1.5)
-                    color = Turbo(positionWS.y / max(_VRDHeightMax, 0.01));
+                    color = Turbo((positionWS.y - _VRDHeightMin) / max(_VRDHeightMax, 0.01));
                 else if (_VRDColorMode > 1.5)
-                    color = Turbo(1 - length(positionWS - GetCameraPositionWS()) / max(_VRDDepthMax, 0.01));
+                {
+                    float dist = length(positionWS - GetCameraPositionWS());
+                    float halfDepth = max(_VRDDepthMax * 0.35, 0.5);
+                    color = Turbo(1.0 / (1.0 + dist / halfDepth));
+                }
 
                 // PLY colors are sRGB bytes; the project renders in linear space.
                 #if UNITY_COLORSPACE_GAMMA

@@ -21,8 +21,8 @@ namespace VRDirector.Editor
     [ScriptedImporter(3, "ply")]
     public class PlyImporter : ScriptedImporter
     {
-        [Tooltip("Randomly keep at most this many points (0 = keep all). Lower it if the headset drops frames.")]
-        public int maxPoints = 0;
+        [Tooltip("Randomly keep at most this many points (0 = keep all). 400k keeps Galaxy XR locked at 72 Hz.")]
+        public int maxPoints = 400000;
 
         [Tooltip("Multiplier on per-point sizes (clouds from splat_to_points.py). Raise it if surfaces show gaps.")]
         public float sizeScale = 1f;
@@ -36,8 +36,8 @@ namespace VRDirector.Editor
         [Tooltip("Split large clouds into an NxN XZ grid of child meshes so frustum culling skips points behind you (1 = single mesh).")]
         public int chunkGridSize = 8;
 
-        [Tooltip("Use 1 equal-area triangle per point instead of a 2-triangle quad (halves triangle count & index bandwidth with no discard).")]
-        public bool useSingleTriangle = true;
+        [Tooltip("Use 1 equal-area triangle per point instead of a clean 2-triangle quad (disabled by default to avoid jagged triangular pixels).")]
+        public bool useSingleTriangle = false;
 
         public override void OnImportAsset(AssetImportContext ctx)
         {

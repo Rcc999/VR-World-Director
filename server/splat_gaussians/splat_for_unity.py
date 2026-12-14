@@ -23,7 +23,7 @@ import os
 
 import numpy as np
 
-from common.splats import capture_frame, read_gaussian_ply
+from common.splats import capture_frame, read_gaussian_ply, write_gaussian_ply
 
 
 def rot_to_quat(R):
@@ -46,7 +46,10 @@ def unity_transform(A, b):
 
 
 def write_like(path, src_path, records):
-    """Write `records` with the same header (properties) as the source PLY."""
+    """Write `records` with the same header (properties) as the source PLY, or a fresh PLY header for .spz inputs."""
+    if src_path.lower().endswith('.spz'):
+        write_gaussian_ply(path, records)
+        return
     with open(src_path, 'rb') as f:
         header = []
         while (line := f.readline().decode('ascii')).strip() != 'end_header':
