@@ -46,6 +46,7 @@ namespace VRDirector
         float savedAt = -10f;
         float onGroundAt = -10f;
         float clearArmedAt = -10f;
+        float resetArmedAt = -10f;
         int cachedShotCount;
         bool wasRendering;
         bool wasShotsOpen;
@@ -154,6 +155,12 @@ namespace VRDirector
                     miniatureTool.ResetView(alignToUserHeading: true);
                     return;
                 }
+                if (Time.time - resetArmedAt > 3f)
+                {
+                    resetArmedAt = Time.time;
+                    return;
+                }
+                resetArmedAt = -10f;
                 if (jumpTool != null) jumpTool.StopMotion();
                 locomotion.ResetToSpawn();
             });
@@ -245,6 +252,38 @@ namespace VRDirector
                 new Vector2(0.148f, 0.034f), VRMenuTheme.ButtonStyle.Danger, font, 0.086f);
 
             // --- Move tab ---
+            // Guarantee Jump & Fall exist and work in every scene (even legacy scenes not yet refreshed).
+            if (jumpTool == null)
+            {
+                jumpTool = FindFirstObjectByType<VRJumpTool>(FindObjectsInactive.Include);
+                if (jumpTool == null)
+                {
+                    var host = tool != null ? tool.gameObject : gameObject;
+                    jumpTool = host.AddComponent<VRJumpTool>();
+                    jumpTool.origin = tool != null ? tool.origin : FindFirstObjectByType<Unity.XR.CoreUtils.XROrigin>();
+                    jumpTool.locomotion = locomotion;
+                    jumpTool.font = font;
+                }
+                if (shot != null && shot.jumpTool == null) shot.jumpTool = jumpTool;
+                if (miniatureTool != null && miniatureTool.jumpTool == null) miniatureTool.jumpTool = jumpTool;
+            }
+            if (jumpButton == null && btnTemplate != null)
+            {
+                var jGo = Instantiate(btnTemplate, moveGroup.transform);
+                jGo.name = "Jump";
+                SceneLayers.SetLayerRecursively(jGo, uiLayer);
+                jumpButton = jGo.GetComponent<PressableButton>();
+                jumpButton?.OnClicked.RemoveAllListeners();
+            }
+            if (fallButton == null && btnTemplate != null)
+            {
+                var fGo = Instantiate(btnTemplate, moveGroup.transform);
+                fGo.name = "Fall";
+                SceneLayers.SetLayerRecursively(fGo, uiLayer);
+                fallButton = fGo.GetComponent<PressableButton>();
+                fallButton?.OnClicked.RemoveAllListeners();
+            }
+
             var tpGo = Instantiate(btnTemplate, moveGroup.transform);
             tpGo.name = "Teleport";
             tpGo.transform.localPosition = new Vector3(-0.078f, 0.018f, ButtonZ);
@@ -274,27 +313,77 @@ namespace VRDirector
             fallStyle = PlaceButton(fallButton, moveGroup.transform, new Vector3(0.078f, -0.028f, ButtonZ),
                 new Vector2(0.148f, 0.040f), VRMenuTheme.ButtonStyle.Neutral, font, 0.090f);
 
-            roofStyle = PlaceButton(roofCutButton, moveGroup.transform, new Vector3(-0.078f, -0.072f, ButtonZ),
+            resetStyle = PlaceButton(resetPosition, moveGroup.transform, new Vector3(-0.078f, -0.072f, ButtonZ),
                 new Vector2(0.148f, 0.034f), VRMenuTheme.ButtonStyle.Neutral, font, 0.086f);
-            resetStyle = PlaceButton(resetPosition, moveGroup.transform, new Vector3(0.078f, -0.072f, ButtonZ),
+            roofStyle = PlaceButton(roofCutButton, moveGroup.transform, new Vector3(0.078f, -0.072f, ButtonZ),
                 new Vector2(0.148f, 0.034f), VRMenuTheme.ButtonStyle.Neutral, font, 0.086f);
 
             // --- World tab ---
             bool hasWorldState = worldStateButton != null && worldState != null;
             if (hasWorldState)
             {
-                worldsStyle = PlaceButton(worldsButton, worldGroup.transform, new Vector3(-0.078f, 0.012f, ButtonZ),
-                    new Vector2(0.148f, 0.050f), VRMenuTheme.ButtonStyle.AccentBlue, font, 0.092f);
-                worldStateStyle = PlaceButton(worldStateButton, worldGroup.transform, new Vector3(0.078f, 0.012f, ButtonZ),
-                    new Vector2(0.148f, 0.050f), VRMenuTheme.ButtonStyle.PrimaryAmber, font, 0.092f);
+                worldsStyle = PlaceButton(worldsButton, worldGroup.transform, new Vector3(-0.078f, 0.020f, ButtonZ),
+                    new Vector2(0.148f, 0.044f), VRMenuTheme.ButtonStyle.AccentBlue, font, 0.088f);
+                worldStateStyle = PlaceButton(worldStateButton, worldGroup.transform, new Vector3(0.078f, 0.020f, ButtonZ),
+                    new Vector2(0.148f, 0.044f), VRMenuTheme.ButtonStyle.PrimaryAmber, font, 0.088f);
             }
             else
             {
-                worldsStyle = PlaceButton(worldsButton, worldGroup.transform, new Vector3(0f, 0.012f, ButtonZ),
-                    new Vector2(0.240f, 0.050f), VRMenuTheme.ButtonStyle.AccentBlue, font, 0.095f);
+                worldsStyle = PlaceButton(worldsButton, worldGroup.transform, new Vector3(0f, 0.020f, ButtonZ),
+                    new Vector2(0.304f, 0.044f), VRMenuTheme.ButtonStyle.AccentBlue, font, 0.092f);
             }
-            helpStyle = PlaceButton(helpButton, worldGroup.transform, new Vector3(0f, -0.048f, ButtonZ),
-                new Vector2(0.200f, 0.036f), VRMenuTheme.ButtonStyle.Neutral, font, 0.085f);
+
+            // Representation switcher row (e.g. 3DGS | Point Cloud, or Poisson Tex | Point Cloud | Wide Cloud)
+            var reps = WorldsPanel.RepresentationsForCurrentWorld();
+            string activeScenePath = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path;
+            if (reps.Count > 1)
+            {
+                int n = Mathf.Min(reps.Count, 3);
+                float totalW = 0.304f;
+                float gap = 0.008f;
+                float repW = (totalW - gap * (n - 1)) / n;
+                float startX = -totalW * 0.5f + repW * 0.5f;
+                for (int i = 0; i < n; i++)
+                {
+                    var rep = reps[i];
+                    bool isHere = rep.scenePath == activeScenePath;
+                    var rGo = Instantiate(btnTemplate, worldGroup.transform);
+                    rGo.name = $"Rep_{rep.label}";
+                    rGo.transform.localPosition = new Vector3(startX + i * (repW + gap), -0.029f, ButtonZ);
+                    rGo.transform.localRotation = Quaternion.identity;
+                    rGo.transform.localScale = Vector3.one;
+                    SceneLayers.SetLayerRecursively(rGo, uiLayer);
+                    var rBtn = rGo.GetComponent<PressableButton>();
+                    var rStyle = VRMenuTheme.StyleButton(rBtn, new Vector2(repW, 0.034f),
+                        isHere ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.Neutral,
+                        font, fontSize: n == 3 ? 0.076f : 0.084f);
+                    if (rStyle != null)
+                    {
+                        rStyle.keepStyleWhenDisabled = isHere;
+                        rStyle.SetLabel(isHere ? $"• {rep.label}" : rep.label);
+                    }
+                    if (rBtn != null)
+                    {
+                        rBtn.OnClicked.RemoveAllListeners();
+                        rBtn.enabled = !isHere;
+                        if (!isHere)
+                        {
+                            string targetPath = rep.scenePath;
+                            string targetLbl = rep.label;
+                            rBtn.OnClicked.AddListener(() =>
+                            {
+                                if (tool != null) tool.StashForSession();
+                                if (worlds != null) worlds.LoadScenePath(targetPath, targetLbl);
+                                else UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(targetPath,
+                                    UnityEngine.SceneManagement.LoadSceneMode.Single);
+                            });
+                        }
+                    }
+                }
+            }
+
+            helpStyle = PlaceButton(helpButton, worldGroup.transform, new Vector3(0f, -0.072f, ButtonZ),
+                new Vector2(0.304f, 0.034f), VRMenuTheme.ButtonStyle.Neutral, font, 0.084f);
         }
 
         static GameObject CreateGroup(Transform parent, string name, int layer)
@@ -410,9 +499,11 @@ namespace VRDirector
                 teleportStyle?.SetStyle(tpAim ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.PrimaryTeal);
                 SetLabel(teleportButton, tpAim
                     ? "Cancel teleport"
-                    : "Teleport\n<size=64%>or Left 1–3 pinch</size>");
+                    : "Teleport\n<size=64%>Aim & pinch to blink</size>");
             }
-            SetLabel(resetPosition, miniOn ? "Reset mini" : "Reset position");
+            bool resetArmed = !miniOn && Time.time - resetArmedAt < 3f;
+            resetStyle?.SetStyle(resetArmed ? VRMenuTheme.ButtonStyle.Danger : VRMenuTheme.ButtonStyle.Neutral);
+            SetLabel(resetPosition, miniOn ? "Reset mini" : resetArmed ? "Confirm reset" : "Reset position");
             if (miniatureButton != null && miniatureTool != null)
             {
                 miniStyle?.SetStyle(miniOn ? VRMenuTheme.ButtonStyle.ActiveGreen : VRMenuTheme.ButtonStyle.Neutral);

@@ -10,36 +10,55 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 namespace VRDirector
 {
     /// <summary>
-    /// Hands-only locomotion for Samsung Galaxy XR using Split 1–3 multi-finger chord
-    /// separation via MRTK3's articulated <c>HandsAggregator</c>, so 1–2 (Thumb + Index)
-    /// is 100% reserved for cameras &amp; UI and never accidentally drags the scene:
+    /// Hands-only locomotion for Samsung Galaxy XR (seated &amp; standing):
     ///
-    /// - Left 1–3 (Thumb + Middle): Hold to aim a glowing parabolic Teleport Arc onto the floor;
-    ///   release to blink there (ignored when left palm faces you for the menu; also available
-    ///   via the Move tab's Teleport button).
-    /// - Right 1–3 (Thumb + Middle): Hold and pull for smooth short-range horizontal drag.
-    /// - Artificial two-hand turning is removed — turn naturally in wireless VR.
-    ///
-    /// Optional controllers, if present: left stick walks, B / Y resets to spawn.
+    /// - Left 1–2 (Thumb + Index, palm away): Hold to aim a glowing parabolic Teleport Arc
+    ///   onto the floor (clamped cleanly inside scene bounds); release to blink there.
+    /// - Left 1–3 (Thumb + Middle tap): Seated −45° snap-turn left around your head.
+    /// - Right 1–3 (Thumb + Middle): Quick tap = +45° snap-turn right; hold &amp; pull = smooth
+    ///   short-range horizontal glide.
+    /// - Right 1–2 (Thumb + Index): 100% exclusive to cameras, menus, and sliders.
     /// </summary>
     [RequireComponent(typeof(XROrigin))]
     public class VRLocomotion : MonoBehaviour
     {
-        [Header("Parabolic Teleport (Left 1-3 Middle Pinch)")]
+        [Header("Parabolic Teleport (Left 1-2 Pinch)")]
         [Tooltip("Initial launch speed of the teleport parabola (m/s).")]
-        public float teleportLaunchSpeed = 7.8f;
+        public float teleportLaunchSpeed = 6.0f;
         [Tooltip("Downward gravity shaping the teleport arc (m/s^2).")]
         public float teleportGravity = 9.8f;
         [Tooltip("Maximum horizontal teleport distance (m).")]
         public float maxTeleportDistance = 16f;
         [Tooltip("Minimum horizontal distance so tiny downward aims don't blink in place (m).")]
-        public float minTeleportDistance = 0.45f;
+        public float minTeleportDistance = 0.25f;
+        [Tooltip("Hold duration (s) before Left 1-2 pinch arms teleport so quick mis-clicks never blink you.")]
+        public float teleportHoldToArm = 0.15f;
 
-        [Header("Fine Smooth Drag (Right 1-3 Middle Pinch)")]
-        [Tooltip("World meters moved per meter of hand motion while Right 1-3 dragging.")]
-        public float dragGain = 1.35f;
-        [Tooltip("Hand motion (m) that turns a fresh Right 1-3 pinch into a drag.")]
-        public float dragStartDistance = 0.025f;
+        [Header("Big 3D World Pull (Left 1-2)")]
+        [Tooltip("Degrees turned per controller stick snap-turn.")]
+        public float snapTurnDegrees = 45f;
+        [Tooltip("Horizontal meters moved per meter of Left 1-2 hand pull (comfortable room travel).")]
+        public float leftDragGain = 2.1f;
+        [Tooltip("Vertical meters moved per meter of Left 1-2 vertical pull (pull down to rise into the air).")]
+        public float verticalDragGain = 1.3f;
+        [Tooltip("Maximum height (m) above local ground when pulling vertically into the air.")]
+        public float maxAltitudeAboveGround = 8.0f;
+        [Tooltip("Hand motion (m) before a held Left 1-2 pinch starts dragging (ignores accidental taps).")]
+        public float dragStartDistance = 0.035f;
+
+        [Header("Scene Playable Bounds (XZ Delimitation)")]
+        [Tooltip("Prevent teleporting or gliding outside the reconstructed scene into black void.")]
+        public bool clampToPlayBounds;
+        public Vector2 playBoundsMinXZ = new(-6f, -6f);
+        public Vector2 playBoundsMaxXZ = new(6f, 6f);
+
+        [Header("Sloped Terrain Following (optional baked ground heightmap)")]
+        public bool useTerrainHeightmap;
+        public Vector2 terrainMinXZ;
+        public Vector2 terrainMaxXZ;
+        public int terrainGridX;
+        public int terrainGridZ;
+        public float[] terrainHeights;
 
         [Header("Controllers (optional)")]
         public float stickSpeed = 1.2f;
@@ -61,10 +80,12 @@ namespace VRDirector
             public List<XRBaseInteractor> interactors;
             public DragMode dragMode;
             public Vector3 startPos, lastPos; // tracking space
+            public float pressedAt;
         }
 
         const int ArcSamples = 28;
         const float MenuConfirmGrace = 0.25f;
+        const float SnapTurnCooldown = 0.25f;
 
         static readonly Color ValidColor = new(0.20f, 0.88f, 0.62f, 0.95f);
         static readonly Color InvalidColor = new(0.85f, 0.34f, 0.38f, 0.70f);
@@ -72,10 +93,12 @@ namespace VRDirector
         XROrigin origin;
         Pose spawn;
         readonly HandState[] hands = { new(), new() };
-        InputAction move, reset;
+        InputAction move, turn, reset;
+        float lastSnapTurnAt = -10f;
+        bool stickTurnReady = true;
 
         // Teleport state & visuals
-        int teleportHand = -1; // 0 = Left, 1 = Right, -1 = none (gesture-driven)
+        int teleportHand = -1;
         bool menuTeleportAim;
         float menuAimStartedAt;
         bool teleportValid;
@@ -102,6 +125,7 @@ namespace VRDirector
             }
 
             move = new InputAction("Move", InputActionType.Value, "<XRController>{LeftHand}/{Primary2DAxis}");
+            turn = new InputAction("Turn", InputActionType.Value, "<XRController>{RightHand}/{Primary2DAxis}");
             reset = new InputAction("Reset", InputActionType.Button);
             reset.AddBinding("<XRController>{RightHand}/{SecondaryButton}");
             reset.AddBinding("<XRController>{LeftHand}/{SecondaryButton}");
@@ -112,22 +136,15 @@ namespace VRDirector
 
         void Start()
         {
-#if UNITY_6000_0_OR_NEWER && !UNITY_EDITOR
-            var displays = new List<XRDisplaySubsystem>();
-            SubsystemManager.GetSubsystems(displays);
-            foreach (var d in displays)
-            {
-                if (!d.running) continue;
-                d.foveatedRenderingFlags = XRDisplaySubsystem.FoveatedRenderingFlags.GazeAllowed;
-                d.foveatedRenderingLevel = 0.7f;
-            }
-#endif
+            // Keep foveated rendering disabled: OpenXR SRP foveation causes coarse VRS pixel blocks
+            // on point clouds and conflicts with GaussianSplatURPFeature's manual stereo composite pass.
         }
 
         void OnEnable()
         {
             foreach (var h in hands) h.input.Enable();
             move.Enable();
+            turn.Enable();
             reset.Enable();
         }
 
@@ -140,6 +157,7 @@ namespace VRDirector
                 h.input.Disable();
             }
             move.Disable();
+            turn.Disable();
             reset.Disable();
         }
 
@@ -196,62 +214,34 @@ namespace VRDirector
             Controllers();
         }
 
-        // --- Parabolic Teleport (Left 1-3 Middle Pinch + Move tab fallback) ---
+        // --- Parabolic Teleport (Move tab button — aim with right hand, pinch 1-2 to blink) ---
 
         void UpdateTeleport()
         {
-            // 1. Menu-button Teleport mode (aim with right hand, confirm with 1-2 pinch or 1-3 release).
-            if (menuTeleportAim)
+            if (!menuTeleportAim) return;
+
+            var right = hands[(int)Hand.Right];
+            if (blockedHands.Contains(Hand.Right))
             {
-                var right = hands[(int)Hand.Right];
-                if (blockedHands.Contains(Hand.Right))
-                {
-                    CancelTeleportAim();
-                    return;
-                }
-                UpdateTeleportArc(right.input);
-                bool confirm12 = Time.time - menuAimStartedAt >= MenuConfirmGrace
-                              && right.input.PinchStarted
-                              && !HandInput.IsBusy(right.interactors);
-                if (confirm12 || right.input.MiddlePinchEnded)
-                {
-                    if (teleportValid) ExecuteTeleport(smoothedTarget);
-                    CancelTeleportAim();
-                }
+                CancelTeleportAim();
                 return;
             }
 
-            // 2. Gesture-driven Left 1-3 (Thumb + Middle) hold -> aim -> release to blink.
-            int leftIdx = (int)Hand.Left;
-            if (teleportHand < 0)
+            // Confirm BEFORE re-sampling aim on the pinch frame so OpenXR's pinch-twist
+            // does not jerk the landing ring right as the user pinches to teleport.
+            bool confirm12 = hasSmoothedTarget
+                          && Time.time - menuAimStartedAt >= MenuConfirmGrace
+                          && right.input.PinchStarted
+                          && !HandInput.IsBusy(right.interactors);
+            if (confirm12)
             {
-                if (CanStartGesture(Hand.Left, hands[leftIdx]) && hands[leftIdx].input.MiddlePinchStarted)
-                {
-                    teleportHand = leftIdx;
-                    hasSmoothedTarget = false;
-                    teleportValid = false;
-                    hands[leftIdx].dragMode = DragMode.None;
-                    SetTeleportVisualsActive(true);
-                }
+                if (teleportValid) ExecuteTeleport(smoothedTarget);
+                CancelTeleportAim();
+                return;
             }
 
-            if (teleportHand >= 0)
-            {
-                var state = hands[teleportHand];
-                if (blockedHands.Contains((Hand)teleportHand) || !state.input.IsTracked)
-                {
-                    CancelTeleportAim();
-                    return;
-                }
-
-                UpdateTeleportArc(state.input);
-
-                if (!state.input.IsMiddlePinching)
-                {
-                    if (teleportValid) ExecuteTeleport(smoothedTarget);
-                    CancelTeleportAim();
-                }
-            }
+            if (right.input.IsTracked)
+                UpdateTeleportArc(right.input, Hand.Right);
         }
 
         bool CanStartGesture(Hand hand, HandState state)
@@ -264,11 +254,28 @@ namespace VRDirector
             return true;
         }
 
-        void UpdateTeleportArc(HandInput hand)
+        void UpdateTeleportArc(HandInput hand, Hand side = Hand.Right)
         {
             var space = HandInput.TrackingSpace(origin);
-            Vector3 start = space.TransformPoint(hand.AimPosition);
-            Vector3 dir = (space.rotation * hand.AimRotation) * Vector3.forward;
+            Vector3 start = space.TransformPoint(hand.PinchPosition);
+            Vector3 dir;
+            if (origin != null && origin.Camera != null)
+            {
+                // Shoulder-anchored pointing vector (immune to finger pinch/release twist jitter!),
+                // blended lightly with wrist aim so tilting your wrist up/down fine-tunes range.
+                var head = origin.Camera.transform;
+                Vector3 flatRight = Vector3.ProjectOnPlane(head.right, Vector3.up).normalized;
+                if (flatRight.sqrMagnitude < 1e-4f) flatRight = Vector3.right;
+                float sideSign = side == Hand.Left ? -1f : 1f;
+                Vector3 shoulder = head.position + flatRight * (sideSign * 0.17f) - Vector3.up * 0.22f;
+                Vector3 shoulderDir = (start - shoulder).normalized;
+                Vector3 rawAim = ((space.rotation * hand.AimRotation) * Vector3.forward).normalized;
+                dir = Vector3.Slerp(shoulderDir, rawAim, 0.30f).normalized;
+            }
+            else
+            {
+                dir = (space.rotation * hand.AimRotation) * Vector3.forward;
+            }
             UpdateTeleportArcFromRay(start, dir);
         }
 
@@ -299,7 +306,7 @@ namespace VRDirector
 
                 if (segLen > 1e-4f && Physics.Raycast(prev, seg / segLen, out RaycastHit hit, segLen, SceneLayers.SceneMask))
                 {
-                    if (hit.normal.y > 0.65f)
+                    if (hit.normal.y > 0.45f)
                     {
                         rawHit = hit.point;
                         arcPoints[i] = rawHit;
@@ -307,18 +314,23 @@ namespace VRDirector
                         hitFound = true;
                         break;
                     }
-                    // Hit a wall/obstacle: stop the arc cleanly as invalid.
-                    arcPoints[i] = hit.point;
+                    // Hit a vertical wall: project landing smoothly down onto the floor right in front of the wall.
+                    rawHit = new Vector3(hit.point.x, SampleGroundY(hit.point.x, hit.point.z), hit.point.z);
+                    arcPoints[i] = rawHit;
                     count = i + 1;
+                    hitFound = true;
                     break;
                 }
 
-                // Analytic intersection with the calibrated floor plane (works for 3DGS & point clouds).
-                if (prev.y >= floorY && next.y < floorY)
+                // Analytic intersection with the calibrated floor / sloped terrain heightmap.
+                float prevFloorY = SampleGroundY(prev.x, prev.z);
+                float nextFloorY = SampleGroundY(next.x, next.z);
+                if (prev.y >= prevFloorY && next.y < nextFloorY)
                 {
-                    float frac = (prev.y - floorY) / Mathf.Max(prev.y - next.y, 1e-4f);
+                    float denom = (prev.y - prevFloorY) - (next.y - nextFloorY);
+                    float frac = Mathf.Clamp01((prev.y - prevFloorY) / Mathf.Max(denom, 1e-4f));
                     rawHit = Vector3.Lerp(prev, next, frac);
-                    rawHit.y = floorY;
+                    rawHit.y = SampleGroundY(rawHit.x, rawHit.z);
                     arcPoints[i] = rawHit;
                     count = i + 1;
                     hitFound = true;
@@ -328,6 +340,14 @@ namespace VRDirector
                 arcPoints[i] = next;
                 count = i + 1;
                 prev = next;
+            }
+
+            // Clamp smoothly to the playable scene bounds (so aiming past a room wall slides the
+            // green landing ring neatly along the wall instead of turning red and failing!).
+            if (hitFound && clampToPlayBounds)
+            {
+                rawHit = ClampPointToPlayBounds(rawHit);
+                rawHit.y = SampleGroundY(rawHit.x, rawHit.z);
             }
 
             Vector3 headPos = origin.Camera != null ? origin.Camera.transform.position : transform.position;
@@ -342,7 +362,17 @@ namespace VRDirector
                 float k = hasSmoothedTarget ? 1f - Mathf.Exp(-18f * Time.deltaTime) : 1f;
                 smoothedTarget = Vector3.Lerp(smoothedTarget, rawHit, k);
                 hasSmoothedTarget = true;
-                arcPoints[count - 1] = smoothedTarget;
+                // Refit smooth visual parabola cleanly from hand start to clamped smoothedTarget.
+                Vector3 end = smoothedTarget;
+                float peakLift = Mathf.Clamp(horizDist * 0.16f, 0.15f, 1.4f);
+                count = ArcSamples;
+                for (int i = 0; i < ArcSamples; i++)
+                {
+                    float u = i / (float)(ArcSamples - 1);
+                    Vector3 p = Vector3.Lerp(start, end, u);
+                    p.y += 4f * peakLift * u * (1f - u);
+                    arcPoints[i] = p;
+                }
             }
 
             // Update line & ground landing ring visuals.
@@ -371,31 +401,107 @@ namespace VRDirector
             }
         }
 
+        public bool IsInsidePlayBounds(Vector3 worldPos) =>
+            !clampToPlayBounds || (worldPos.x >= playBoundsMinXZ.x && worldPos.x <= playBoundsMaxXZ.x
+                                && worldPos.z >= playBoundsMinXZ.y && worldPos.z <= playBoundsMaxXZ.y);
+
+        public Vector3 ClampPointToPlayBounds(Vector3 worldPos)
+        {
+            if (!clampToPlayBounds) return worldPos;
+            worldPos.x = Mathf.Clamp(worldPos.x, playBoundsMinXZ.x, playBoundsMaxXZ.x);
+            worldPos.z = Mathf.Clamp(worldPos.z, playBoundsMinXZ.y, playBoundsMaxXZ.y);
+            return worldPos;
+        }
+
+        /// <summary>Returns the calibrated floor/hill elevation at world (x, z).</summary>
+        public float SampleGroundY(float x, float z)
+        {
+            if (!useTerrainHeightmap || terrainHeights == null
+                || terrainGridX < 2 || terrainGridZ < 2
+                || terrainHeights.Length < terrainGridX * terrainGridZ)
+                return SpawnY;
+
+            float u = Mathf.Clamp01(Mathf.InverseLerp(terrainMinXZ.x, terrainMaxXZ.x, x)) * (terrainGridX - 1);
+            float v = Mathf.Clamp01(Mathf.InverseLerp(terrainMinXZ.y, terrainMaxXZ.y, z)) * (terrainGridZ - 1);
+            int x0 = Mathf.Clamp(Mathf.FloorToInt(u), 0, terrainGridX - 2);
+            int z0 = Mathf.Clamp(Mathf.FloorToInt(v), 0, terrainGridZ - 2);
+            float fx = u - x0;
+            float fz = v - z0;
+
+            float h00 = terrainHeights[z0 * terrainGridX + x0];
+            float h10 = terrainHeights[z0 * terrainGridX + (x0 + 1)];
+            float h01 = terrainHeights[(z0 + 1) * terrainGridX + x0];
+            float h11 = terrainHeights[(z0 + 1) * terrainGridX + (x0 + 1)];
+            return Mathf.Lerp(Mathf.Lerp(h00, h10, fx), Mathf.Lerp(h01, h11, fx), fz);
+        }
+
+        void FollowTerrainIfGrounded(float prevGroundY)
+        {
+            if (!useTerrainHeightmap) return;
+            // Only hug terrain when walking near the ground (leave aerial Jump altitudes untouched).
+            if (transform.position.y > prevGroundY + 0.35f) return;
+            Vector3 headPos = origin.Camera != null ? origin.Camera.transform.position : transform.position;
+            float targetY = SampleGroundY(headPos.x, headPos.z);
+            Vector3 pos = transform.position;
+            pos.y = Mathf.Lerp(pos.y, targetY, 1f - Mathf.Exp(-14f * Time.deltaTime));
+            transform.position = pos;
+        }
+
+        void ClampRigToPlayBounds()
+        {
+            if (!clampToPlayBounds) return;
+            Vector3 headPos = origin.Camera != null ? origin.Camera.transform.position : transform.position;
+            Vector3 clampedHead = ClampPointToPlayBounds(headPos);
+            Vector3 delta = clampedHead - headPos;
+            delta.y = 0f;
+            if (delta.sqrMagnitude > 1e-8f)
+                transform.position += delta;
+        }
+
         void ExecuteTeleport(Vector3 targetGround)
         {
+            targetGround = ClampPointToPlayBounds(targetGround);
+            targetGround.y = SampleGroundY(targetGround.x, targetGround.z);
             Vector3 headHoriz = origin.Camera != null
                 ? Vector3.ProjectOnPlane(origin.Camera.transform.position - transform.position, Vector3.up)
                 : Vector3.zero;
             transform.position = new Vector3(targetGround.x - headHoriz.x, targetGround.y, targetGround.z - headHoriz.z);
         }
 
-        // --- Smooth Short-Range Drag (Right 1-3 Middle Pinch) -----------------
+        // --- Big World Pull (Left 1-2) ---
+
+        public void SnapTurn(float degrees)
+        {
+            if (origin == null || Time.time - lastSnapTurnAt < SnapTurnCooldown) return;
+            origin.RotateAroundCameraUsingOriginUp(degrees);
+            lastSnapTurnAt = Time.time;
+        }
 
         void UpdateRightHandSmoothDrag()
         {
-            var s = hands[(int)Hand.Right];
-            if (IsTeleportAiming || blockedHands.Contains(Hand.Right))
+            // Left 1-2 (Thumb + Index, palm away): hold & pull for fast world travel.
+            UpdateHandDrag(Hand.Left, useMiddlePinch: false, gain: leftDragGain);
+        }
+
+        void UpdateHandDrag(Hand hand, bool useMiddlePinch, float gain)
+        {
+            var s = hands[(int)hand];
+            if (IsTeleportAiming || blockedHands.Contains(hand))
             {
                 s.dragMode = DragMode.None;
                 return;
             }
 
-            if (s.input.MiddlePinchStarted && CanStartGesture(Hand.Right, s))
+            bool started = useMiddlePinch ? s.input.MiddlePinchStarted : s.input.PinchStarted;
+            bool held = useMiddlePinch ? s.input.IsMiddlePinching : s.input.IsPinching;
+
+            if (started && CanStartGesture(hand, s))
             {
                 s.dragMode = DragMode.Undecided;
                 s.startPos = s.lastPos = s.input.PinchPosition;
+                s.pressedAt = Time.time;
             }
-            else if (!s.input.IsMiddlePinching)
+            else if (!held || !s.input.IsTracked)
             {
                 s.dragMode = DragMode.None;
                 return;
@@ -409,8 +515,12 @@ namespace VRDirector
             }
             if (s.dragMode == DragMode.Drag)
             {
+                Vector3 headBefore = origin.Camera != null ? origin.Camera.transform.position : transform.position;
+                float prevGroundY = SampleGroundY(headBefore.x, headBefore.z);
                 Vector3 d = HandInput.TrackingSpace(origin).TransformVector(p - s.lastPos);
-                transform.position -= Vector3.ProjectOnPlane(d, transform.up) * dragGain;
+                transform.position -= Vector3.ProjectOnPlane(d, transform.up) * gain;
+                ClampRigToPlayBounds();
+                FollowTerrainIfGrounded(prevGroundY);
                 s.lastPos = p;
             }
         }
@@ -424,7 +534,20 @@ namespace VRDirector
             Vector3 right = Vector3.Cross(transform.up, forward);
             Vector2 stick = move.ReadValue<Vector2>();
             if (stick.sqrMagnitude > 0.01f)
+            {
+                float prevGroundY = SampleGroundY(head.position.x, head.position.z);
                 transform.position += (forward * stick.y + right * stick.x) * (stickSpeed * Time.deltaTime);
+                ClampRigToPlayBounds();
+                FollowTerrainIfGrounded(prevGroundY);
+            }
+
+            float tx = turn.ReadValue<Vector2>().x;
+            if (stickTurnReady && Mathf.Abs(tx) > 0.7f)
+            {
+                SnapTurn(Mathf.Sign(tx) * snapTurnDegrees);
+                stickTurnReady = false;
+            }
+            else if (Mathf.Abs(tx) < 0.3f) stickTurnReady = true;
 
             if (reset.WasPressedThisFrame()) ResetToSpawn();
         }

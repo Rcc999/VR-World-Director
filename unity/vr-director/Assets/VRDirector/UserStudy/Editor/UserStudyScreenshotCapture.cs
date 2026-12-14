@@ -23,7 +23,6 @@ namespace VRDirector.UserStudy.Editor
         const int Width = 1600;
         const int Height = 900;
 
-        [MenuItem("VR Director/User Study/Capture All Study Screenshots")]
         public static void CaptureAll()
         {
             UserStudySceneBuilder.BuildAll();

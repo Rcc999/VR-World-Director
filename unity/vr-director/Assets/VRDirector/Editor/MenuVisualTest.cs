@@ -21,7 +21,6 @@ namespace VRDirector.Editor
         const string DefaultOutDir =
             "/Users/rayanecharif/.grok/agent-host-daemon/cursor_agent_stores/0f71c03c-c66d-47ca-bdd4-cbecb59414ec/files/menu_preview";
 
-        [MenuItem("VR Director/Capture Menu Preview Screenshots")]
         public static void Capture()
         {
             string outDir = Environment.GetEnvironmentVariable("MENU_PREVIEW_OUT") ?? DefaultOutDir;
@@ -36,9 +35,61 @@ namespace VRDirector.Editor
             Debug.Log($"[VR Director] Menu preview screenshots saved to {outDir}");
         }
 
+        public static void BuildAndCaptureNewSpzWorlds()
+        {
+            string outDir = Environment.GetEnvironmentVariable("MENU_PREVIEW_OUT") ?? DefaultOutDir;
+            Directory.CreateDirectory(outDir);
+
+            string[] names = { "Bedroom", "OzamaFortress" };
+            string srcDir = Path.GetFullPath("../../server/outputs/external_splats");
+            const string assetFolder = "Assets/GaussianAssets/External";
+            Directory.CreateDirectory(assetFolder);
+
+            foreach (string name in names)
+            {
+                string ply = Path.Combine(srcDir, name + ".ply");
+                string json = Path.Combine(srcDir, name + ".transform.json");
+                if (!File.Exists(ply) || !File.Exists(json))
+                {
+                    Debug.LogError($"[VR Director] Missing {ply} or {json}");
+                    continue;
+                }
+                File.Copy(json, $"{assetFolder}/{name}.transform.json", true);
+                AssetDatabase.Refresh();
+                var asset = GaussianSplatting.Editor.GaussianSplatAssetCreator.CreateMediumQuality(ply, assetFolder);
+                if (asset == null) { Debug.LogError($"[VR Director] Failed creating asset for {name}"); continue; }
+
+                // Build via SplatSceneBuilder.Build(asset, enableAllWorlds: false)
+                var buildMethod = typeof(SplatSceneBuilder).GetMethod("Build",
+                    BindingFlags.Static | BindingFlags.NonPublic,
+                    null, new[] { typeof(GaussianSplatting.Runtime.GaussianSplatAsset), typeof(bool) }, null);
+                buildMethod?.Invoke(null, new object[] { asset, false });
+
+                string scenePath = $"Assets/Scenes/External/{name}.unity";
+                EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                var origin = Object.FindFirstObjectByType<XROrigin>(FindObjectsInactive.Include);
+                foreach (var n in new[] { "Help Panel", "Shots Panel", "Worlds Panel", "World Panel", "Rename Keyboard", "Camera Menu (left palm)" })
+                {
+                    var go = GameObject.Find(n);
+                    if (go != null) go.SetActive(false);
+                }
+
+                // View 1: Spawn view looking along +Z
+                var cam = SetupHead(origin, new Vector3(0f, 1.55f, 0f), Quaternion.Euler(4f, 0f, 0f));
+                cam.fieldOfView = 62f;
+                CaptureCamera(cam, Path.Combine(outDir, $"ext_{name}_01_front.png"), 1280, 720);
+
+                // View 2: Opposite / wide angle looking back (+155 deg yaw)
+                cam = SetupHead(origin, new Vector3(0f, 1.65f, 0f), Quaternion.Euler(4f, 155f, 0f));
+                cam.fieldOfView = 62f;
+                CaptureCamera(cam, Path.Combine(outDir, $"ext_{name}_02_back.png"), 1280, 720);
+            }
+            Debug.Log($"[VR Director] Built & captured Bedroom and OzamaFortress to {outDir}");
+        }
+
         static void CaptureInRuin(string outDir)
         {
-            EditorSceneManager.OpenScene("Assets/Scenes/Puffin/Puffin-RuinMesh.unity", OpenSceneMode.Single);
+            EditorSceneManager.OpenScene("Assets/Scenes/PuffinRuin/PuffinRuin_PoissonTex.unity", OpenSceneMode.Single);
             var origin = Object.FindFirstObjectByType<XROrigin>(FindObjectsInactive.Include);
             var camTool = Object.FindFirstObjectByType<CameraPathTool>(FindObjectsInactive.Include);
             var shot = Object.FindFirstObjectByType<ShotRenderer>(FindObjectsInactive.Include);
@@ -125,7 +176,7 @@ namespace VRDirector.Editor
 
         static void CaptureInWorldState(string outDir)
         {
-            const string wsScene = "Assets/Scenes/WorldStates/ruin.unity";
+            const string wsScene = "Assets/Scenes/PuffinRuin/PuffinRuin_PointCloud.unity";
             if (!File.Exists(wsScene)) return;
             EditorSceneManager.OpenScene(wsScene, OpenSceneMode.Single);
             var origin = Object.FindFirstObjectByType<XROrigin>(FindObjectsInactive.Include);

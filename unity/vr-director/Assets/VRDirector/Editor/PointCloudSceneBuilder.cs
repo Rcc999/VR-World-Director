@@ -24,7 +24,6 @@ namespace VRDirector.Editor
         const string DefaultCloud = "Assets/PointClouds/Depth/test-room0.ply";
         static readonly string[] PassthroughComponents = { "ARCameraManager", "ARCameraBackground", "CameraSettingsManager" };
 
-        [MenuItem("VR Director/Build Point Cloud Viewer Scene")]
         public static void Build()
         {
             string cloudPath = Selection.activeObject != null
@@ -62,7 +61,6 @@ namespace VRDirector.Editor
         /// Then the build holds all worlds (<see cref="EnableWorldScenes"/>), switchable
         /// in the headset with Worlds in the hand menu.
         /// </summary>
-        [MenuItem("VR Director/Build Puffin World Scenes")]
         public static void BuildPuffinWorlds()
         {
             var clouds = Directory.Exists(PuffinClouds)
@@ -99,7 +97,6 @@ namespace VRDirector.Editor
         /// Scenes/External/&lt;Name&gt;.unity, added to the build (Worlds menu) without touching the
         /// other worlds in it. Clouds are already in Unity's frame (floor y = 0, spawn x = z = 0).
         /// </summary>
-        [MenuItem("VR Director/Build External Point Cloud Worlds")]
         public static void BuildExternalClouds()
         {
             var clouds = Directory.Exists(ExternalClouds)

@@ -75,6 +75,7 @@ namespace VRDirector
         public bool HasGenerated => generatedCloud != null;
 
         static readonly int ColorModeId = Shader.PropertyToID("_VRDColorMode");
+        static readonly int HeightMinId = Shader.PropertyToID("_VRDHeightMin");
         static readonly int HeightMaxId = Shader.PropertyToID("_VRDHeightMax");
         static readonly int DepthMaxId = Shader.PropertyToID("_VRDDepthMax");
 
@@ -110,6 +111,26 @@ namespace VRDirector
         {
             if (generatedCloud == null) return;
             ShowGenerated = !ShowGenerated;
+
+            // In PoissonTex mesh worlds, realCloud is null and generatedCloud is the whole mesh root
+            // whose first child ("left_00") is the 1 real seed photo view. Keep left_00 (and sky dome)
+            // visible when hiding generated views so Generated: Off shows what Puffin started from!
+            if (realCloud == null && generatedCloud.transform.childCount > 1)
+            {
+                bool foundSeed = false;
+                for (int i = 0; i < generatedCloud.transform.childCount; i++)
+                {
+                    var child = generatedCloud.transform.GetChild(i).gameObject;
+                    bool isSeed = child.name == "left_00" || child.name == "dome";
+                    if (child.name == "left_00") foundSeed = true;
+                    if (!isSeed) child.SetActive(ShowGenerated);
+                }
+                if (foundSeed)
+                {
+                    generatedCloud.SetActive(true);
+                    return;
+                }
+            }
             generatedCloud.SetActive(ShowGenerated);
         }
 
@@ -118,9 +139,14 @@ namespace VRDirector
         void SetColors(ColorMode mode)
         {
             Colors = mode;
+            float groundY = origin != null ? origin.transform.position.y : 0f;
+            bool outdoor = !string.IsNullOrEmpty(sceneName)
+                && (sceneName.IndexOf("ruin", StringComparison.OrdinalIgnoreCase) >= 0
+                 || sceneName.IndexOf("plaza", StringComparison.OrdinalIgnoreCase) >= 0);
             Shader.SetGlobalFloat(ColorModeId, (int)mode);
-            Shader.SetGlobalFloat(HeightMaxId, 3f);  // floor (blue) to 3 m (red)
-            Shader.SetGlobalFloat(DepthMaxId, 8f);   // you (red) to 8 m (blue)
+            Shader.SetGlobalFloat(HeightMinId, groundY);
+            Shader.SetGlobalFloat(HeightMaxId, outdoor ? 9.5f : 3.2f);  // full castle height (9.5 m) vs indoor room (3.2 m)
+            Shader.SetGlobalFloat(DepthMaxId, outdoor ? 26f : 8f);      // outdoor ruin depth (26 m) vs indoor room (8 m)
         }
 
         // --- Physics: gravity arrow + horizon at eye height --------------------------

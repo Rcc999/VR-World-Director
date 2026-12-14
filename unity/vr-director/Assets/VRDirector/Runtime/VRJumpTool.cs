@@ -61,9 +61,19 @@ namespace VRDirector
         public bool IsJumping { get; private set; }
         public bool IsFalling { get; private set; }
         public bool IsMoving => motion != null;
-        public bool IsAboveGround => origin != null && origin.transform.position.y > GroundY + 0.05f;
+        public bool IsAboveGround => origin != null && origin.transform.position.y > CurrentGroundY + 0.05f;
 
-        float GroundY => locomotion != null ? locomotion.SpawnY : initialY;
+        float CurrentGroundY
+        {
+            get
+            {
+                if (origin == null) return initialY;
+                Vector3 p = origin.Camera != null ? origin.Camera.transform.position : origin.transform.position;
+                return GroundYAt(p);
+            }
+        }
+
+        float GroundYAt(Vector3 worldPos) => locomotion != null ? locomotion.SampleGroundY(worldPos.x, worldPos.z) : initialY;
 
         HandInput right;
         List<XRBaseInteractor> rightInteractors;
@@ -94,6 +104,11 @@ namespace VRDirector
         {
             if (origin == null) origin = FindFirstObjectByType<XROrigin>();
             if (locomotion == null && origin != null) locomotion = origin.GetComponent<VRLocomotion>();
+            if (font == null)
+            {
+                var camTool = FindFirstObjectByType<CameraPathTool>(FindObjectsInactive.Include);
+                if (camTool != null) font = camTool.font;
+            }
             initialY = origin != null ? origin.transform.position.y : 0f;
 
             right = new HandInput(Hand.Right);
@@ -202,14 +217,18 @@ namespace VRDirector
 #endif
             if (!IsAiming) return;
 
-            UpdateAim(snap: !hasSnappedAim);
-
-            if (Time.time - aimStartedAt >= ConfirmGraceSeconds
+            // Confirm BEFORE re-sampling aim on the pinch frame so OpenXR's pinch-twist
+            // does not jerk targetFeet right as the user pinches to jump.
+            if (hasSnappedAim
+                && Time.time - aimStartedAt >= ConfirmGraceSeconds
                 && right.PinchStarted
                 && !HandInput.IsBusy(rightInteractors))
             {
                 ConfirmJump();
+                return;
             }
+
+            UpdateAim(snap: !hasSnappedAim);
         }
 
         void UpdateAim(bool snap)
@@ -226,12 +245,28 @@ namespace VRDirector
 #endif
 
             Transform space = HandInput.TrackingSpace(origin);
-            Vector3 rawLocalOrigin = right.AimPosition.sqrMagnitude > 1e-6f ? right.AimPosition : right.PinchPosition;
-            Vector3 rayOrigin = space.TransformPoint(rawLocalOrigin);
-            Vector3 rayDir = (space.rotation * right.AimRotation) * Vector3.forward;
-            if (rayDir.sqrMagnitude < 1e-6f)
-                rayDir = origin.Camera != null ? origin.Camera.transform.forward : Vector3.forward;
-            rayDir.Normalize();
+            Vector3 rayOrigin = space.TransformPoint(right.PinchPosition);
+            Vector3 rayDir;
+            if (origin.Camera != null)
+            {
+                // Shoulder-anchored pointing vector (immune to finger pinch twist jitter!),
+                // blended with wrist aim so tilting your wrist up/down fine-tunes altitude.
+                var head = origin.Camera.transform;
+                Vector3 flatRight = Vector3.ProjectOnPlane(head.right, Vector3.up).normalized;
+                if (flatRight.sqrMagnitude < 1e-4f) flatRight = Vector3.right;
+                Vector3 shoulder = head.position + flatRight * 0.17f - Vector3.up * 0.22f;
+                Vector3 shoulderDir = (rayOrigin - shoulder).normalized;
+                Vector3 rawAim = ((space.rotation * right.AimRotation) * Vector3.forward).normalized;
+                rayDir = rawAim.sqrMagnitude > 1e-4f
+                    ? Vector3.Slerp(shoulderDir, rawAim, 0.35f).normalized
+                    : shoulderDir;
+            }
+            else
+            {
+                rayDir = (space.rotation * right.AimRotation) * Vector3.forward;
+                if (rayDir.sqrMagnitude < 1e-6f) rayDir = Vector3.forward;
+                rayDir.Normalize();
+            }
 
             // Arm extension (Option A): measure hand distance from approximate chest/shoulder anchor.
             Vector3 headLocal = origin.Camera != null
@@ -246,7 +281,9 @@ namespace VRDirector
             currentDist = Mathf.Lerp(currentDist, desiredDist, k);
 
             Vector3 desiredTarget = rayOrigin + rayDir * currentDist;
-            desiredTarget.y = Mathf.Max(GroundY, desiredTarget.y); // feet stay at or above ground
+            if (locomotion != null) desiredTarget = locomotion.ClampPointToPlayBounds(desiredTarget);
+            float localGroundY = GroundYAt(desiredTarget);
+            desiredTarget.y = Mathf.Max(localGroundY, desiredTarget.y); // feet stay at or above terrain
             targetFeet = snap ? desiredTarget : Vector3.Lerp(targetFeet, desiredTarget, k);
             hasSnappedAim = true;
 
@@ -260,7 +297,7 @@ namespace VRDirector
 
             if (altitudeLabel != null)
             {
-                float alt = targetFeet.y - GroundY;
+                float alt = targetFeet.y - localGroundY;
                 altitudeLabel.text = alt < 0.05f ? "Ground" : $"+{alt:F1} m";
                 if (origin.Camera != null)
                 {
@@ -354,7 +391,7 @@ namespace VRDirector
             AcquireFlightBlock();
 
             Vector3 startOrigin = origin.transform.position;
-            float targetY = GroundY;
+            float targetY = CurrentGroundY;
             Vector3 groundOrigin = new Vector3(startOrigin.x, targetY, startOrigin.z);
 
             // Brief playful weightless beat before gravity pulls you down.
@@ -428,10 +465,10 @@ namespace VRDirector
         void BuildVisuals()
         {
             // Symmetric translucent 3D reticle gizmo (uniform color, no directional orientation axes).
-            runtimeGizmoMat = MakeTranslucentMaterial(gizmoMaterial, new Color(0.35f, 0.88f, 1f, 0.48f));
-            runtimeCenterMat = MakeTranslucentMaterial(gizmoMaterial, new Color(0.75f, 0.96f, 1f, 0.78f));
+            runtimeGizmoMat = MakeTranslucentMaterial(gizmoMaterial, new Color(0.35f, 0.90f, 1f, 0.72f));
+            runtimeCenterMat = MakeTranslucentMaterial(gizmoMaterial, new Color(0.80f, 0.97f, 1f, 0.90f));
             runtimeRayMat = MakeTranslucentMaterial(rayMaterial != null ? rayMaterial : gizmoMaterial,
-                                                    new Color(0.45f, 0.9f, 1f, 0.38f));
+                                                    new Color(0.45f, 0.92f, 1f, 0.65f));
 
             gizmoRoot = new GameObject("Jump Gizmo");
             gizmoRoot.transform.SetParent(transform, false);
@@ -472,17 +509,21 @@ namespace VRDirector
                 altitudeLabel.rectTransform.sizeDelta = new Vector2(0.5f, 0.12f);
             }
 
-            // Subtle translucent ray from right hand to the gizmo center.
+            // Translucent ray from right hand to the gizmo center.
             var rayGo = new GameObject("Jump Aim Ray");
             rayGo.transform.SetParent(transform, false);
             aimRay = rayGo.AddComponent<LineRenderer>();
             aimRay.useWorldSpace = true;
             aimRay.positionCount = 2;
-            aimRay.startWidth = 0.004f;
-            aimRay.endWidth = 0.002f;
+            aimRay.startWidth = 0.006f;
+            aimRay.endWidth = 0.003f;
             aimRay.sharedMaterial = runtimeRayMat;
             aimRay.shadowCastingMode = ShadowCastingMode.Off;
             aimRay.receiveShadows = false;
+
+            int layer = SceneLayers.Overlay >= 0 ? SceneLayers.Overlay : 0;
+            SceneLayers.SetLayerRecursively(gizmoRoot, layer);
+            SceneLayers.SetLayerRecursively(rayGo, layer);
         }
 
         static void AddBar(Transform parent, string name, Vector3 pos, Quaternion rot,
@@ -680,7 +721,9 @@ namespace VRDirector
             currentDist = Mathf.Lerp(currentDist, editorTargetDist, k);
 
             Vector3 desiredTarget = ray.origin + ray.direction * currentDist;
-            desiredTarget.y = Mathf.Max(GroundY, desiredTarget.y);
+            if (locomotion != null) desiredTarget = locomotion.ClampPointToPlayBounds(desiredTarget);
+            float localGroundY = GroundYAt(desiredTarget);
+            desiredTarget.y = Mathf.Max(localGroundY, desiredTarget.y);
             targetFeet = snap ? desiredTarget : Vector3.Lerp(targetFeet, desiredTarget, k);
             hasSnappedAim = true;
 
@@ -698,7 +741,7 @@ namespace VRDirector
 
             if (altitudeLabel != null)
             {
-                float alt = targetFeet.y - GroundY;
+                float alt = targetFeet.y - localGroundY;
                 altitudeLabel.text = alt < 0.05f ? "Ground" : $"+{alt:F1} m";
                 Vector3 toHead = cam.transform.position - altitudeLabel.transform.position;
                 toHead.y = 0f;
@@ -710,7 +753,7 @@ namespace VRDirector
         void OnGUI()
         {
             if (right.IsTracked || origin == null) return;
-            float alt = Mathf.Max(0f, origin.transform.position.y - GroundY);
+            float alt = Mathf.Max(0f, origin.transform.position.y - CurrentGroundY);
             string state = IsAiming ? "JUMP AIM (Scroll or E/C: distance, Click/Space: jump, J: cancel)"
                          : IsJumping ? "JUMPING..."
                          : IsFalling ? "FALLING..."

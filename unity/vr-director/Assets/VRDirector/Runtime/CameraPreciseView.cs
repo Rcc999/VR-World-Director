@@ -38,6 +38,9 @@ namespace VRDirector
 
         static readonly Vector3 CollapsedToggleLocalPos = new(0.165f, 0.095f, 0f);
         static readonly Vector3 ExpandedToggleLocalPos = new(0.315f, 0.345f, 0f);
+        static readonly Vector3 CollapsedLiveViewPos = new(0f, 0.275f, 0f);
+        static readonly Vector3 ExpandedLiveViewPos = new(0f, 0.345f, 0f);
+        const float CollapsedLiveViewScale = 0.78f;
 
         struct ScaleSpec
         {
@@ -64,6 +67,7 @@ namespace VRDirector
         }
 
         PathCamera target;
+        Transform liveViewRoot;
         GameObject expandedRoot;
         Transform toggleRoot;
         PressableButton toggleButton;
@@ -118,7 +122,7 @@ namespace VRDirector
                 btnGo.transform.localPosition = Vector3.zero;
                 btnGo.transform.localRotation = Quaternion.identity;
                 toggleButton = btnGo.GetComponent<PressableButton>();
-                toggleStyled = VRMenuTheme.StyleButton(toggleButton, new Vector2(0.140f, 0.040f),
+                toggleStyled = VRMenuTheme.StyleButton(toggleButton, new Vector2(0.156f, 0.044f),
                     VRMenuTheme.ButtonStyle.PrimaryAmber, font, fontSize: 0.135f, radius: 0.010f);
                 toggleStyled?.SetLabel("Precise");
                 if (toggleButton != null)
@@ -132,16 +136,20 @@ namespace VRDirector
                     font, 0.12f, Color.white, TextAlignmentOptions.Center, new Vector2(0.11f, 0.028f));
             }
 
-            // --- Expanded HUD (Top Live View + Precision Toolbar + Left X/Y/Z + Right Yaw/Pitch/Roll) ---
+            // --- Always-on Live View monitor above the placed camera (even outside Precise mode) ---
+            BuildTopLiveView(transform, bodyTemplate, screenTemplate, font);
+            ApplyLiveViewLayout(expanded: false);
+
+            // --- Expanded HUD (Precision Toolbar + Left X/Y/Z + Right Yaw/Pitch/Roll) ---
             expandedRoot = new GameObject("Expanded Panel");
             expandedRoot.transform.SetParent(transform, false);
 
-            BuildTopLiveView(expandedRoot.transform, bodyTemplate, screenTemplate, font);
             BuildPrecisionToolbar(expandedRoot.transform, buttonPrefab, font);
             BuildPositionBank(expandedRoot.transform, buttonPrefab, sliderPrefab, bodyTemplate, font);
             BuildOrientationBank(expandedRoot.transform, buttonPrefab, sliderPrefab, bodyTemplate, font);
 
             UpdateScaleVisuals();
+            if (SceneLayers.Overlay >= 0) SceneLayers.SetLayerRecursively(gameObject, SceneLayers.Overlay);
             expandedRoot.SetActive(false);
             SnapRootToCamera(viewerOverride: null);
         }
@@ -149,9 +157,10 @@ namespace VRDirector
         void BuildTopLiveView(Transform parent, Material bodyTemplate, Material screenTemplate, TMP_FontAsset font)
         {
             var root = new GameObject("Live View").transform;
+            liveViewRoot = root;
             root.SetParent(parent, false);
             float vw = 0.40f, vh = vw / PathCamera.Aspect; // 0.40 x 0.225 m
-            root.localPosition = new Vector3(0f, 0.345f, 0f);
+            root.localPosition = ExpandedLiveViewPos;
 
             var guideMat = MakeUnlit(bodyTemplate, new Color(1f, 1f, 1f, 0.55f));
             previewMat = screenTemplate != null
@@ -470,6 +479,7 @@ namespace VRDirector
                 }
                 ReanchorFromCamera(viewerOverride, repositionHud: true);
                 expandedRoot.SetActive(true);
+                ApplyLiveViewLayout(expanded: true);
                 toggleRoot.localPosition = ExpandedToggleLocalPos;
                 UpdateToggleVisuals();
                 UpdateScaleVisuals();
@@ -484,6 +494,7 @@ namespace VRDirector
                 if (ActiveExpanded == this) ActiveExpanded = null;
                 IsExpanded = false;
                 expandedRoot.SetActive(false);
+                ApplyLiveViewLayout(expanded: false);
                 toggleRoot.localPosition = CollapsedToggleLocalPos;
                 UpdateToggleVisuals();
                 if (target != null)
@@ -493,6 +504,13 @@ namespace VRDirector
                 }
                 SnapRootToCamera(viewerOverride);
             }
+        }
+
+        void ApplyLiveViewLayout(bool expanded)
+        {
+            if (liveViewRoot == null) return;
+            liveViewRoot.localPosition = expanded ? ExpandedLiveViewPos : CollapsedLiveViewPos;
+            liveViewRoot.localScale = Vector3.one * (expanded ? 1f : CollapsedLiveViewScale);
         }
 
         /// <summary>Programmatically sets all 6 offsets (used by tests &amp; desktop preview).</summary>
@@ -560,18 +578,20 @@ namespace VRDirector
                 return;
             }
 
+            if (previewMat != null && target.PreviewTexture != null && previewMat.mainTexture != target.PreviewTexture)
+            {
+                previewMat.mainTexture = target.PreviewTexture;
+                previewMat.SetTexture("_BaseMap", target.PreviewTexture);
+            }
+
             if (!IsExpanded)
             {
-                SnapRootToCamera(viewerOverride: null);
+                // Keep the Live View & Precise pill rock-steady while your finger or hand ray hovers it.
+                if (toggleButton == null || !toggleButton.isHovered)
+                    SnapRootToCamera(viewerOverride: null);
             }
             else
             {
-                if (previewMat != null && target.PreviewTexture != null && previewMat.mainTexture != target.PreviewTexture)
-                {
-                    previewMat.mainTexture = target.PreviewTexture;
-                    previewMat.SetTexture("_BaseMap", target.PreviewTexture);
-                }
-
                 // If the user grabs and moves the camera by hand while Precise View is open,
                 // re-anchor cleanly once they let go so sliders re-center around the new pose.
                 if (target.IsGrabbed)

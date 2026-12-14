@@ -15,8 +15,8 @@ namespace VRDirector
     /// One tracked hand combining the OpenXR Hand Interaction profile (1-2 index pinch,
     /// pinch point, aiming ray) with MRTK3's articulated 26-joint <c>HandsAggregator</c>
     /// for multi-finger chord pinches:
-    /// - 1-2 (Thumb + Index): standard MRTK interaction (cameras, menus, sliders).
-    /// - 1-3 (Thumb + Middle): parabolic ground teleport.
+    /// - 1-2 (Thumb + Index): MRTK interaction (cameras, menus, sliders); left palm away + 1-2 hold/release = teleport.
+    /// - 1-3 (Thumb + Middle): seated snap-turn (left tap) and right-hand glide or snap-turn.
     /// - 1-4 (Thumb + Ring): optional fine short-range drag.
     /// Winner-take-all separation + hysteresis guarantees 1-2 never false-triggers 1-3 or 1-4.
     /// </summary>

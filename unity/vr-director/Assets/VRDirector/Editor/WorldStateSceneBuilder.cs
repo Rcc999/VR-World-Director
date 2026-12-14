@@ -26,7 +26,6 @@ namespace VRDirector.Editor
         const string Root = "Assets/WorldStates";
         const int MaxPointsPerCloud = 1000000; // headset budget per cloud
 
-        [MenuItem("VR Director/Build World State Scene")]
         public static void Build()
         {
             string folder = SelectedSceneFolder();
@@ -40,7 +39,6 @@ namespace VRDirector.Editor
             Build(folder);
         }
 
-        [MenuItem("VR Director/Build All World State Scenes")]
         public static void BuildAll()
         {
             var folders = Directory.GetDirectories(Root).Select(d => d.Replace('\\', '/'))

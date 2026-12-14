@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using GaussianSplatting.Runtime;
 using MixedReality.Toolkit.UX;
 using TMPro;
 using Unity.XR.CoreUtils;
@@ -41,11 +42,11 @@ namespace VRDirector
         public TMP_FontAsset font;
 
         [Tooltip("Shot resolution (16:9 to match the camera models' view cones).")]
-        public Vector2Int resolution = new(1280, 720);
+        public Vector2Int resolution = new(1920, 1080);
         public int fps = 30;
         [Range(50, 100)]
-        [Tooltip("JPEG quality for saved shot frames (much faster & smaller than lossless PNG on mobile XR).")]
-        public int jpgQuality = 92;
+        [Tooltip("JPEG quality for saved shot frames (95 is visually near-lossless while ~10x faster than PNG).")]
+        public int jpgQuality = 95;
         [Tooltip("Seconds before a floating warning notice (e.g. 'Place at least 2 cameras first') auto-hides.")]
         public float noticeDuration = 4f;
 
@@ -81,6 +82,8 @@ namespace VRDirector
 
         void Awake()
         {
+            if (resolution == new Vector2Int(1280, 720))
+                resolution = new Vector2Int(1920, 1080);
             if (origin == null) origin = FindFirstObjectByType<XROrigin>();
             rt = new RenderTexture(resolution.x, resolution.y, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
                 { name = "Shot" };
@@ -160,11 +163,29 @@ namespace VRDirector
             rendering = true;
             RenderTexture[] ring = null;
             int pendingReadbacks = 0;
+            GaussianSplatRenderer[] splats = null;
+            (int sortPasses, float quadExtent, float cullThresh, bool shLod, bool highPrecRt, int shOrder, bool adaptiveSort)[] savedSplats = null;
             try
             {
                 Isolate(true, 0);
                 var shot = ShotLibrary.Create(NewShotData());
                 string dir = shot.dir;
+
+                // While the headset is isolated to UI-only, shotCam has the full GPU to itself:
+                // temporarily boost 3DGS quality for cinema-grade shots (restored cleanly in finally).
+                splats = FindObjectsByType<GaussianSplatRenderer>(FindObjectsSortMode.None);
+                savedSplats = splats.Select(s => (s.m_SortPasses, s.m_QuadExtent, s.m_ContributionCullThreshold,
+                                                  s.m_SHLodEnabled, s.m_HighPrecisionRT, s.m_SHOrder, s.m_AdaptiveSort)).ToArray();
+                foreach (var s in splats)
+                {
+                    s.m_SortPasses = Mathf.Max(s.m_SortPasses, 3); // 24-bit smooth depth sort
+                    s.m_QuadExtent = 3.0f;                         // full 3-sigma Gaussian falloff
+                    s.m_ContributionCullThreshold = 0.002f;        // zero detail popping in video
+                    s.m_SHLodEnabled = false;                      // full SH shading at all distances
+                    s.m_HighPrecisionRT = true;                    // FP16 accumulation (no banding)
+                    s.m_SHOrder = 3;                               // full view-dependent SH reflections/color
+                    s.m_AdaptiveSort = false;                      // sort cleanly on every single video frame
+                }
 
                 // Small RT ring so AsyncGPUReadback never races with the next shotCam.Render().
                 ring = new RenderTexture[RtRingSize];
@@ -313,6 +334,16 @@ namespace VRDirector
                             ring[r].Release();
                             Destroy(ring[r]);
                         }
+                    }
+                }
+                if (splats != null && savedSplats != null)
+                {
+                    for (int s = 0; s < splats.Length; s++)
+                    {
+                        if (splats[s] == null) continue;
+                        (splats[s].m_SortPasses, splats[s].m_QuadExtent, splats[s].m_ContributionCullThreshold,
+                         splats[s].m_SHLodEnabled, splats[s].m_HighPrecisionRT,
+                         splats[s].m_SHOrder, splats[s].m_AdaptiveSort) = savedSplats[s];
                     }
                 }
                 Isolate(false, 0);

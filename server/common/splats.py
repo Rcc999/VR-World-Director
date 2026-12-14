@@ -7,15 +7,122 @@ rotation and scale) to the Unity viewer frame:
 - scale so the median camera height is --camera_height m,
 - spawn (x = z = 0) in the middle of the capture path, +z = first frame's heading.
 """
+import gzip
 import os
+import struct
 import subprocess
 import tempfile
 
 import numpy as np
 
 
+def read_gaussian_spz(path):
+    """Decode a Niantic / World Labs .spz (v2/v3) Gaussian splat into the same
+    structured float32 NumPy array as read_gaussian_ply."""
+    with gzip.open(path, 'rb') as f:
+        hdr = f.read(16)
+        body = f.read()
+    magic, ver, n, sh_deg, frac, flags, _ = struct.unpack('<4sIIBBBB', hdr)
+    if magic != b'NGSP':
+        raise ValueError(f"not an SPZ file: {path} (magic={magic!r})")
+    if ver not in (2, 3):
+        raise ValueError(f"unsupported SPZ version {ver} in {path}")
+
+    off = 0
+    raw_pos = np.frombuffer(body, dtype=np.uint8, count=n * 9, offset=off).reshape(n, 3, 3)
+    off += n * 9
+    p_u = (raw_pos[:, :, 0].astype(np.int32)
+           | (raw_pos[:, :, 1].astype(np.int32) << 8)
+           | (raw_pos[:, :, 2].astype(np.int32) << 16))
+    p_s = np.where(p_u & 0x800000, p_u - 0x1000000, p_u)
+    pos = p_s.astype(np.float32) / float(1 << frac)
+
+    raw_alpha = np.frombuffer(body, dtype=np.uint8, count=n, offset=off).astype(np.float32)
+    off += n
+    a = np.clip(raw_alpha / 255.0, 1e-6, 1.0 - 1e-6)
+    opacity = np.log(a / (1.0 - a))
+
+    raw_col = np.frombuffer(body, dtype=np.uint8, count=n * 3, offset=off).reshape(n, 3).astype(np.float32)
+    off += n * 3
+    f_dc = (raw_col / 255.0 - 0.5) / 0.15
+
+    raw_sc = np.frombuffer(body, dtype=np.uint8, count=n * 3, offset=off).reshape(n, 3).astype(np.float32)
+    off += n * 3
+    scale = raw_sc / 16.0 - 10.0
+
+    if ver == 2:
+        raw_rot = np.frombuffer(body, dtype=np.uint8, count=n * 3, offset=off).reshape(n, 3).astype(np.float32)
+        off += n * 3
+        xyz = raw_rot / 127.5 - 1.0
+        w = np.sqrt(np.maximum(0.0, 1.0 - np.sum(xyz * xyz, axis=1)))
+        rot = np.column_stack([w, xyz]).astype(np.float32)
+    else:
+        # SPZ v3: smallest-three 32-bit packed quaternion (2-bit largest index + 3 x 10-bit signed)
+        packed = np.frombuffer(body, dtype='<u4', count=n, offset=off)
+        off += n * 4
+        i_max = (packed >> 30).astype(np.int32)
+        c = np.zeros((n, 4), dtype=np.float32)
+        inv_sqrt2 = np.float32(1.0 / np.sqrt(2.0))
+        vals = np.empty((n, 3), dtype=np.float32)
+        for k in range(3):
+            bits = (packed >> (k * 10)) & 0x3FF
+            mag = (bits & 0x1FF).astype(np.float32) / 511.0 * inv_sqrt2
+            neg = (bits & 0x200) != 0
+            vals[:, k] = np.where(neg, -mag, mag)
+        rem = np.sqrt(np.maximum(0.0, 1.0 - np.sum(vals * vals, axis=1)))
+        for idx in range(4):
+            mask = i_max == idx
+            if not np.any(mask):
+                continue
+            others = [j for j in range(4) if j != idx]
+            c[mask, others[0]] = vals[mask, 0]
+            c[mask, others[1]] = vals[mask, 1]
+            c[mask, others[2]] = vals[mask, 2]
+            c[mask, idx] = rem[mask]
+        # SPZ stores (x, y, z, w); 3DGS PLY stores (rot_0=w, rot_1=x, rot_2=y, rot_3=z)
+        rot = c[:, [3, 0, 1, 2]]
+
+    sh_coeffs = {0: 0, 1: 9, 2: 24, 3: 45}.get(sh_deg, 0)
+    fields = [('x', '<f4'), ('y', '<f4'), ('z', '<f4'),
+              ('f_dc_0', '<f4'), ('f_dc_1', '<f4'), ('f_dc_2', '<f4')]
+    for i in range(sh_coeffs):
+        fields.append((f'f_rest_{i}', '<f4'))
+    fields += [('opacity', '<f4'),
+               ('scale_0', '<f4'), ('scale_1', '<f4'), ('scale_2', '<f4'),
+               ('rot_0', '<f4'), ('rot_1', '<f4'), ('rot_2', '<f4'), ('rot_3', '<f4')]
+
+    out = np.empty(n, dtype=fields)
+    out['x'], out['y'], out['z'] = pos[:, 0], pos[:, 1], pos[:, 2]
+    out['f_dc_0'], out['f_dc_1'], out['f_dc_2'] = f_dc[:, 0], f_dc[:, 1], f_dc[:, 2]
+    if sh_coeffs > 0:
+        raw_sh = np.frombuffer(body, dtype=np.uint8, count=n * sh_coeffs, offset=off).reshape(n, sh_coeffs)
+        sh_f = (raw_sh.astype(np.float32) - 128.0) / 128.0
+        for i in range(sh_coeffs):
+            out[f'f_rest_{i}'] = sh_f[:, i]
+    out['opacity'] = opacity
+    out['scale_0'], out['scale_1'], out['scale_2'] = scale[:, 0], scale[:, 1], scale[:, 2]
+    out['rot_0'], out['rot_1'], out['rot_2'], out['rot_3'] = rot[:, 0], rot[:, 1], rot[:, 2], rot[:, 3]
+    return out
+
+
+def write_gaussian_ply(path, records):
+    """Write a structured Gaussian splat array as binary little-endian PLY."""
+    ply_types = {np.dtype('<f4'): 'float', np.dtype('<f8'): 'double', np.dtype('u1'): 'uchar',
+                 np.dtype('<i4'): 'int', np.dtype('<u4'): 'uint', np.dtype('<i2'): 'short',
+                 np.dtype('<u2'): 'ushort'}
+    lines = ['ply', 'format binary_little_endian 1.0', f'element vertex {len(records)}']
+    for name in records.dtype.names:
+        lines.append(f'property {ply_types[records.dtype.fields[name][0]]} {name}')
+    lines.append('end_header\n')
+    with open(path, 'wb') as f:
+        f.write('\n'.join(lines).encode('ascii'))
+        f.write(np.ascontiguousarray(records).tobytes())
+
+
 def read_gaussian_ply(path):
-    """Binary little-endian PLY with one vertex element of scalar properties."""
+    """Binary little-endian PLY (or Niantic/World Labs .spz) Gaussian splat."""
+    if path.lower().endswith('.spz'):
+        return read_gaussian_spz(path)
     types = {'float': '<f4', 'float32': '<f4', 'double': '<f8', 'uchar': 'u1',
              'uint8': 'u1', 'int': '<i4', 'uint': '<u4', 'short': '<i2', 'ushort': '<u2'}
     with open(path, 'rb') as f:
